@@ -2659,9 +2659,9 @@ alter table app_sync disable row level security;</pre>
 <button type="button" id="fe-logout-fab" onclick="feLogout()">🚪 Logout</button>
 
 <script>
-  // 1. LOCKED SUPABASE CREDENTIALS
-  const FE_SUPABASE_URL = "https://ugytulfzfkkdzkojgou.supabase.co";
-  const FE_SUPABASE_KEY = "sb_publishable_2CXfUegitnV2CBj2G3";
+  // 1. LOCKED SUPABASE CREDENTIALS (VERIFIED)
+  const FE_SUPABASE_URL = "https://ugytulfzfkkdzkzojgou.supabase.co";
+  const FE_SUPABASE_KEY = "sb_publishable_2CXfUegitnV2CBj2G3GZEA_9Q4iLUl6";
   const feSupabase = window.supabase.createClient(FE_SUPABASE_URL, FE_SUPABASE_KEY);
 
   function feShowMsg(text, type) {
@@ -2684,7 +2684,6 @@ alter table app_sync disable row level security;</pre>
     document.getElementById("fe-auth-overlay").style.display = "none";
     document.getElementById("fe-logout-fab").style.display = "block";
 
-    // Auto-fill locked credentials & unique user Workspace ID in app settings
     const userWorkspace = "fe_user_" + user.id.slice(0, 12);
     try {
       localStorage.setItem("supabaseUrl", FE_SUPABASE_URL);
@@ -2763,6 +2762,3 @@ alter table app_sync disable row level security;</pre>
   }
 </script>
 <!-- ================= END SUPABASE AUTH LAYER ================= -->
-
-</body>
-</html>

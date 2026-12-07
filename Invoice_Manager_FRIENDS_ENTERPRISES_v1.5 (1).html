@@ -1,0 +1,2483 @@
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Invoice & Quotation Manager v1.5 - by FRIENDS ENTERPRISES</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+    body {
+      font-family: 'Plus Jakarta Sans', 'Noto Sans Devanagari', sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .stamp-img {
+      mix-blend-mode: multiply;
+      transform: rotate(-8deg);
+      opacity: 0.88;
+    }
+    .sign-img {
+      mix-blend-mode: multiply;
+      filter: contrast(1.3);
+    }
+    @media print {
+      body * { visibility: hidden; }
+      #printable-invoice, #printable-invoice * { visibility: visible; }
+      #printable-invoice {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        box-shadow: none !important;
+        border: none !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+      .no-print { display: none !important; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Top App Bar -->
+  <header class="bg-[#0f172a] text-white sticky top-0 z-30 shadow-md no-print">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <!-- App Official Icon -->
+        <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-blue-600 to-emerald-500 p-0.5 shadow-lg flex items-center justify-center">
+          <div class="w-full h-full bg-[#0f172a] rounded-[10px] flex flex-col items-center justify-center relative">
+            <span class="text-emerald-400 font-extrabold text-lg leading-none">₹</span>
+            <span class="text-[7px] tracking-widest text-blue-300 font-bold mt-0.5">GST</span>
+            <span class="absolute -bottom-1 -right-1 bg-emerald-500 text-white text-[9px] w-4 h-4 rounded-full flex items-center justify-center font-bold">✓</span>
+          </div>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-lg font-extrabold tracking-tight text-white">Invoice Manager</h1>
+            <span class="text-[10px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 px-2 py-0.5 rounded-full font-semibold">Auto-GSTIN v1.5</span>
+            <span id="cloud-badge" class="hidden text-[10px] bg-sky-500/20 text-sky-300 border border-sky-400/40 px-2 py-0.5 rounded-full font-bold">☁️ Cloud Synced</span>
+          </div>
+          <p class="text-[11px] text-slate-300 tracking-wider uppercase font-semibold">Developed by FRIENDS ENTERPRISES</p>
+        </div>
+      </div>
+
+      <!-- Navigation Tabs -->
+      <nav class="flex items-center gap-1.5 bg-slate-800/80 p-1 rounded-xl overflow-x-auto">
+        <button type="button" onclick="switchTab('create')" id="tab-create" class="nav-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-blue-600 text-white transition">➕ नवीन बिल / कोटेशन</button>
+        <button type="button" onclick="switchTab('parties')" id="tab-parties" class="nav-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition">🏢 कस्टमर मास्टर (<span id="party-count">0</span>)</button>
+        <button type="button" onclick="switchTab('master')" id="tab-master" class="nav-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition">📦 आयटम मास्टर (<span id="master-count">0</span>)</button>
+        <button type="button" onclick="switchTab('quotations')" id="tab-quotations" class="nav-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition">📋 कोटेशन्स (<span id="qtn-count">0</span>)</button>
+        <button type="button" onclick="switchTab('invoices')" id="tab-invoices" class="nav-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition">📄 सर्व बिले (<span id="inv-count">1</span>)</button>
+        <button type="button" onclick="switchTab('reports')" id="tab-reports" class="nav-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition">📊 GSTR-1 व Tally</button>
+        <button type="button" onclick="switchTab('settings')" id="tab-settings" class="nav-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition">☁️ Cloud व सेटिंग्ज</button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Edit Mode Banner -->
+  <div id="edit-banner" class="hidden bg-amber-500 text-slate-950 px-4 py-2 text-xs font-bold text-center no-print">
+    ✏️ एडिट मोड चालू आहे: तुम्ही जुने डॉक्युमेंट (<span id="editing-inv-no"></span>) दुरुस्त करत आहात.
+    <button type="button" onclick="cancelEditMode()" class="ml-3 underline font-extrabold">नवीन तयार करा</button>
+  </div>
+
+  <!-- Main Content -->
+  <main class="flex-grow max-w-7xl w-full mx-auto px-4 py-6">
+
+    <!-- ==================== TAB 1: CREATE / EDIT INVOICE OR QUOTATION ==================== -->
+    <section id="view-create" class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      
+      <!-- Left Form (7 cols) -->
+      <div class="lg:col-span-7 space-y-5 no-print">
+        
+        <!-- Quick Mode Switcher & Undo/Redo -->
+        <div class="bg-white p-3.5 rounded-2xl shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="undoAction()" id="btn-undo" disabled class="px-3 py-1.5 rounded-lg text-xs font-bold border border-slate-300 text-slate-700 hover:bg-slate-100 disabled:opacity-40 flex items-center gap-1">
+              ↩️ Undo
+            </button>
+            <button type="button" onclick="redoAction()" id="btn-redo" disabled class="px-3 py-1.5 rounded-lg text-xs font-bold border border-slate-300 text-slate-700 hover:bg-slate-100 disabled:opacity-40 flex items-center gap-1">
+              ↪️ Redo
+            </button>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="startNewQuotation()" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100">📋 नवीन कोटेशन</button>
+            <button type="button" onclick="resetNewInvoice()" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100">रीसेट</button>
+            <button type="button" onclick="saveDocument()" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm flex items-center gap-1.5">
+              💾 <span id="save-btn-text">बिल सेव्ह करा</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Document Meta & Customer Details -->
+        <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b pb-2">
+            <h2 class="text-sm font-extrabold text-slate-800">१. डॉक्युमेंट प्रकार आणि कंपनी / ग्राहकाचा तपशील</h2>
+            <select id="quick-party-select" onchange="selectSavedParty(this.value)" class="px-2.5 py-1 text-[11px] font-bold bg-slate-100 border border-slate-300 rounded-lg text-slate-800 outline-none">
+              <option value="">🏢 सेव्ह केलेला कस्टमर निवडा...</option>
+            </select>
+          </div>
+          
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">प्रकार (Document Type)</label>
+              <select id="inv-type" onchange="onDocTypeChange()" class="w-full px-3 py-2 text-xs font-bold border border-slate-300 rounded-lg bg-white text-blue-800">
+                <option value="TAX INVOICE">Tax Invoice (विक्री बिल)</option>
+                <option value="QUOTATION">Quotation (दरपत्रक / कोटेशन)</option>
+                <option value="CREDIT NOTE">Credit Note (माल परत / सूट)</option>
+                <option value="DEBIT NOTE">Debit Note (अतिरिक्त रक्कम)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">नंबर (Invoice / Qtn No.)</label>
+              <input type="text" id="inv-number" value="FE/26-27/0101" onchange="recordAndRender()" class="w-full px-3 py-2 text-xs font-bold border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">तारीख (Date)</label>
+              <input type="date" id="inv-date" value="2026-12-07" onchange="recordAndRender()" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" />
+            </div>
+          </div>
+
+          <!-- Extra Fields Specific to Quotation -->
+          <div id="quotation-extra-fields" class="hidden grid-cols-1 sm:grid-cols-3 gap-3 bg-indigo-50/70 p-3 rounded-xl border border-indigo-200">
+            <div>
+              <label class="block text-[11px] font-bold text-indigo-900 mb-1">कोटेशन वैधता (Valid Until)</label>
+              <input type="date" id="qtn-valid-until" value="2026-12-22" onchange="recordAndRender()" class="w-full px-3 py-1.5 text-xs border border-indigo-300 rounded-lg bg-white" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-indigo-900 mb-1">डिलिव्हरी कालावधी (Delivery)</label>
+              <input type="text" id="qtn-delivery" value="7 to 10 Working Days" oninput="recordAndRender()" class="w-full px-3 py-1.5 text-xs border border-indigo-300 rounded-lg bg-white" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-indigo-900 mb-1">संदर्भ / विषय (Subject / Ref)</label>
+              <input type="text" id="qtn-subject" value="Supply of Material Handling Equipment" oninput="recordAndRender()" class="w-full px-3 py-1.5 text-xs border border-indigo-300 rounded-lg bg-white" />
+            </div>
+          </div>
+
+          <!-- SMART GSTIN AUTO-FETCH BAR -->
+          <div class="bg-emerald-50/80 p-3.5 rounded-xl border border-emerald-200 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <label class="text-xs font-extrabold text-emerald-950">🔍 कस्टमरचा १५-अंकी GSTIN टाका (माहिती ऑटोमॅटिक भरेल):</label>
+              <div class="flex items-center gap-2">
+                <span id="gstin-pan-badge" class="text-[10px] font-mono font-bold bg-white px-2 py-0.5 rounded border border-emerald-300 text-emerald-800">PAN: AABCA1234F</span>
+                <a href="https://services.gst.gov.in/services/searchtp" target="_blank" rel="noopener noreferrer" class="text-[10px] font-bold text-blue-700 underline hover:text-blue-900">🌐 GST पोर्टलवर नाव तपासा</a>
+              </div>
+            </div>
+            <div class="flex flex-wrap sm:flex-nowrap gap-2">
+              <input type="text" id="cust-gstin" maxlength="15" value="27AABCA1234F1Z5" oninput="onGstinInputLive()" placeholder="उदा. 27AAACM3025E1ZZ" class="w-full px-3 py-2 text-xs uppercase font-mono font-bold border border-emerald-400 rounded-lg bg-white focus:ring-2 focus:ring-emerald-500 outline-none" />
+              <button type="button" id="btn-fetch-gstin" onclick="fetchCustomerFromGSTIN()" class="shrink-0 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-extrabold shadow-sm flex items-center gap-1.5">
+                ⚡ माहिती शोधा (Auto-Fill)
+              </button>
+            </div>
+            <p id="gstin-status" class="text-[11px] font-semibold text-emerald-700">✓ वैध महाराष्ट्र (27) GSTIN (Mod-36 Verified) — CGST + SGST लागू</p>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">ग्राहकाचे / कंपनीचे नाव *</label>
+              <input type="text" id="cust-name" value="Apex Industrial Solutions Pvt Ltd" oninput="recordAndRender()" placeholder="GSTIN वरून ऑटोमॅटिक येईल किंवा टाइप करा" class="w-full px-3 py-2 text-xs font-bold border border-slate-300 rounded-lg" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">Place of Supply (राज्य - ऑटो-डिटेक्ट)</label>
+              <select id="cust-state" onchange="recordAndRender()" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white"></select>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap sm:flex-nowrap items-end gap-2">
+            <div class="flex-grow">
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">ग्राहकाचा पूर्ण पत्ता (पिनकोडसह)</label>
+              <input type="text" id="cust-address" value="Plot No. 42, MIDC Bhosari, Pune - 411026" oninput="recordAndRender()" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg" />
+            </div>
+            <button type="button" onclick="saveCurrentPartyToMaster()" class="shrink-0 px-3 py-2 bg-slate-800 hover:bg-slate-900 text-white rounded-lg text-xs font-bold" title="हा कस्टमर कायमस्वरूपी सेव्ह करा">
+              ⭐ कस्टमर सेव्ह करा
+            </button>
+          </div>
+        </div>
+
+        <!-- Quick Pick from Item Master & Barcode Scan -->
+        <div class="bg-blue-50/90 p-3.5 rounded-2xl border border-blue-200 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-extrabold text-blue-950">⚡ आयटम मास्टर मधून झटपट निवडा (Saved Items):</span>
+            <button type="button" onclick="switchTab('master')" class="text-[11px] font-bold text-blue-700 underline">+ मास्टर यादी व्यवस्थापित करा</button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+            <select id="quick-master-select" class="sm:col-span-8 px-3 py-2 text-xs font-semibold bg-white border border-blue-300 rounded-lg outline-none">
+              <option value="">-- सेव्ह केलेला आयटम निवडा --</option>
+            </select>
+            <button type="button" onclick="insertSelectedMasterItem()" class="sm:col-span-4 px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-extrabold shadow-sm">
+              ➕ बिलात जोडा
+            </button>
+          </div>
+          <div class="flex items-center gap-2 pt-1 border-t border-blue-200/70">
+            <span class="text-sm">📷</span>
+            <input type="text" id="barcode-input" onkeydown="handleBarcodeEnter(event)" placeholder="किंवा बारकोड स्कॅन करा (उदा. FE-SH-42 किंवा FE-TR-01 दाबून Enter करा)" class="w-full px-3 py-1.5 text-xs bg-white border border-blue-300 rounded-lg outline-none" />
+          </div>
+        </div>
+
+        <!-- Line Items -->
+        <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b pb-2">
+            <h2 class="text-sm font-extrabold text-slate-800">२. वस्तू व सेवा तपशील (Items, HSN & Rates)</h2>
+            <button type="button" onclick="addItemRow()" class="px-3.5 py-1.5 bg-blue-600 text-white rounded-lg text-xs font-bold hover:bg-blue-700 shadow-sm cursor-pointer">+ नवीन कोरी ओळ जोडा</button>
+          </div>
+
+          <div id="items-container" class="space-y-3"></div>
+
+          <div class="pt-3 border-t flex flex-wrap items-center justify-between gap-3 text-xs">
+            <label class="flex items-center gap-2 font-semibold text-slate-700 cursor-pointer">
+              <input type="checkbox" id="show-sign-stamp" checked onchange="recordAndRender()" class="rounded text-blue-600" />
+              डिजिटल सही आणि कंपनी शिक्का दाखवा
+            </label>
+            <label class="flex items-center gap-2 font-semibold text-slate-700 cursor-pointer">
+              <input type="checkbox" id="show-qr" checked onchange="recordAndRender()" class="rounded text-blue-600" />
+              Dynamic UPI पेमेंट QR दाखवा
+            </label>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Right Live A4 Preview (5 cols) -->
+      <div class="lg:col-span-5">
+        <div class="sticky top-20 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2 no-print">
+            <span class="text-xs font-extrabold text-slate-600 uppercase tracking-wider">लाइव्ह A4 प्रिव्ह्यू</span>
+            <div class="flex items-center gap-2">
+              <button type="button" onclick="copyForwardMessage()" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow flex items-center gap-1">
+                📲 मेसेज कॉपी करा
+              </button>
+              <button type="button" onclick="window.print()" class="px-3.5 py-1.5 bg-[#0f172a] hover:bg-slate-800 text-white rounded-xl text-xs font-bold shadow flex items-center gap-1">
+                🖨️ PDF सेव्ह / प्रिंट
+              </button>
+            </div>
+          </div>
+
+          <!-- Printable A4 Box -->
+          <div id="printable-invoice" class="bg-white border border-slate-300 shadow-lg rounded-lg p-5 text-[11px] leading-snug text-slate-900">
+            
+            <!-- Top Title -->
+            <div class="flex justify-between items-center border-b-2 border-slate-900 pb-1.5 mb-2">
+              <span id="prev-top-left" class="text-[9px] font-bold text-slate-500 uppercase">Original for Recipient</span>
+              <span id="prev-doc-type" class="text-sm font-extrabold tracking-wide uppercase text-slate-900">TAX INVOICE</span>
+              <span id="prev-top-right" class="text-[9px] font-semibold text-slate-500">Rule 46 CGST</span>
+            </div>
+
+            <!-- Seller Header with Custom User Logo Slot -->
+            <div class="flex items-center justify-between gap-3 border-b border-slate-300 pb-3 mb-3">
+              <div class="w-16 h-16 border border-slate-300 rounded-md flex items-center justify-center bg-slate-50 overflow-hidden shrink-0">
+                <img id="prev-logo-img" src="" alt="Logo" class="hidden max-w-[90%] max-h-[90%] object-contain" />
+                <div id="prev-logo-placeholder" class="text-center p-1">
+                  <span class="block text-[8px] font-extrabold text-blue-700 leading-tight">YOUR LOGO</span>
+                  <span class="block text-[7px] text-slate-400">Settings मध्ये टाका</span>
+                </div>
+              </div>
+
+              <div class="flex-grow">
+                <h3 id="prev-seller-name" class="text-sm font-extrabold text-slate-900 uppercase">FRIENDS ENTERPRISES</h3>
+                <p id="prev-seller-addr" class="text-[10px] text-slate-600">Wakad, Pimpri-Chinchwad, Pune, Maharashtra - 411057</p>
+                <p class="text-[10px] mt-0.5">
+                  <strong>GSTIN:</strong> <span id="prev-seller-gstin" class="font-mono">27AABCF1234M1Z2</span> | 
+                  <strong>State:</strong> <span id="prev-seller-state">27-Maharashtra</span>
+                </p>
+                <p id="prev-msme-line" class="text-[9.5px] font-bold text-emerald-700 mt-0.5">MSME Udyam Reg: UDYAM-MH-26-0123456 (45 Days Payment Rule Applicable)</p>
+              </div>
+            </div>
+
+            <!-- Quotation Subject Line -->
+            <div id="prev-qtn-subject-box" class="hidden bg-slate-100 px-2.5 py-1.5 rounded border border-slate-300 mb-2.5 text-[10px]">
+              <strong>Subject:</strong> <span id="prev-qtn-subject">Supply of Material Handling Equipment</span>
+            </div>
+
+            <!-- Customer & Document Meta -->
+            <div class="grid grid-cols-2 gap-3 border-b border-slate-300 pb-2.5 mb-2.5 text-[10px]">
+              <div class="bg-slate-50 p-2 rounded border border-slate-200">
+                <p id="prev-party-label" class="text-[9px] font-bold text-slate-500 uppercase">Billed To (ग्राहक):</p>
+                <p id="prev-cust-name" class="font-extrabold text-slate-900 text-[11px] mt-0.5">Apex Industrial Solutions Pvt Ltd</p>
+                <p id="prev-cust-addr" class="text-slate-600">Plot No. 42, MIDC Bhosari, Pune - 411026</p>
+                <p class="mt-0.5"><strong>GSTIN:</strong> <span id="prev-cust-gstin" class="font-mono">27AABCA1234F1Z5</span></p>
+                <p><strong>Place of Supply:</strong> <span id="prev-pos">27-Maharashtra</span></p>
+              </div>
+              <div class="bg-slate-50 p-2 rounded border border-slate-200 space-y-1">
+                <div class="flex justify-between"><span id="prev-no-label">Invoice No:</span><strong id="prev-inv-no">FE/26-27/0101</strong></div>
+                <div class="flex justify-between"><span id="prev-date-label">Invoice Date:</span><strong id="prev-inv-date">2026-12-07</strong></div>
+                <div id="prev-meta-row3" class="flex justify-between"><span>Reverse Charge:</span><strong>No</strong></div>
+                <div id="prev-meta-row4" class="flex justify-between"><span>Payment Terms:</span><strong>45 Days (MSME)</strong></div>
+              </div>
+            </div>
+
+            <!-- Items Table -->
+            <table class="w-full border-collapse border border-slate-300 text-[9.5px] mb-2.5">
+              <thead>
+                <tr class="bg-slate-100 text-slate-800 font-bold">
+                  <th class="border border-slate-300 p-1 text-center">#</th>
+                  <th class="border border-slate-300 p-1 text-left">वस्तूचे नाव (Description)</th>
+                  <th class="border border-slate-300 p-1 text-center">HSN</th>
+                  <th class="border border-slate-300 p-1 text-right">Qty</th>
+                  <th class="border border-slate-300 p-1 text-right">Rate</th>
+                  <th class="border border-slate-300 p-1 text-right">Taxable</th>
+                  <th class="border border-slate-300 p-1 text-center">GST%</th>
+                  <th class="border border-slate-300 p-1 text-right">Total</th>
+                </tr>
+              </thead>
+              <tbody id="prev-items-tbody" class="tabular-nums"></tbody>
+            </table>
+
+            <!-- Tax Summary & Totals -->
+            <div class="grid grid-cols-12 gap-2 border-b border-slate-300 pb-2.5 mb-2.5 items-start">
+              <div class="col-span-7 flex gap-2 items-center">
+                <div id="prev-qr-box" class="shrink-0 text-center border border-slate-200 p-1 rounded">
+                  <img id="prev-upi-qr" src="" alt="UPI QR" class="w-16 h-16" />
+                  <span class="block text-[7.5px] font-bold text-slate-600 mt-0.5">Scan & Pay UPI</span>
+                </div>
+                <div class="text-[9px] text-slate-700 space-y-0.5">
+                  <p class="font-bold text-slate-900">Bank & UPI Details:</p>
+                  <p id="prev-bank-name">Bank: HDFC Bank, Wakad Branch</p>
+                  <p id="prev-bank-ac">A/C: 50200012345678 | IFSC: HDFC0001234</p>
+                  <p id="prev-upi-id" class="font-semibold text-blue-700">UPI: friendsenterprises@okhdfcbank</p>
+                </div>
+              </div>
+
+              <div class="col-span-5 text-[10px] tabular-nums space-y-1 bg-slate-50 p-2 rounded border border-slate-200">
+                <div class="flex justify-between"><span>Taxable Amount:</span><span id="prev-taxable">₹0.00</span></div>
+                <div id="row-cgst" class="flex justify-between text-slate-700"><span>CGST:</span><span id="prev-cgst">₹0.00</span></div>
+                <div id="row-sgst" class="flex justify-between text-slate-700"><span>SGST:</span><span id="prev-sgst">₹0.00</span></div>
+                <div id="row-igst" class="hidden flex justify-between text-slate-700"><span>IGST:</span><span id="prev-igst">₹0.00</span></div>
+                <div class="flex justify-between text-[9px] text-slate-500"><span>Round Off:</span><span id="prev-round">₹0.00</span></div>
+                <div class="flex justify-between font-extrabold text-xs border-t border-slate-300 pt-1 text-slate-900">
+                  <span>Grand Total:</span><span id="prev-grand">₹0.00</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Amount in Words -->
+            <p class="text-[9.5px] mb-2"><strong>Amount in Words:</strong> <span id="prev-words" class="italic text-slate-700">Zero Rupees Only</span></p>
+
+            <!-- Footer: Terms & Transparent Stamp + Signature -->
+            <div class="flex justify-between items-end pt-1">
+              <div id="prev-terms-box" class="w-3/5 text-[8.5px] text-slate-600 space-y-0.5">
+                <p class="font-bold text-slate-800">Terms & Declaration:</p>
+                <p>1. Goods once sold will not be taken back without prior approval.</p>
+                <p>2. Subject to Pune Jurisdiction. Certified that particulars are true & correct.</p>
+              </div>
+
+              <div class="w-2/5 text-right flex flex-col items-end">
+                <p class="text-[9.5px] font-bold text-slate-900">For <span id="prev-sign-company">FRIENDS ENTERPRISES</span></p>
+                <div id="prev-sign-stamp-area" class="relative w-36 h-14 my-0.5 flex items-center justify-center">
+                  <img id="prev-stamp-img" src="" alt="Stamp" class="hidden stamp-img absolute left-2 top-0 max-h-14 max-w-14 object-contain" />
+                  <img id="prev-sign-img" src="" alt="Sign" class="hidden sign-img relative z-10 max-h-12 max-w-28 object-contain" />
+                </div>
+                <div class="w-32 border-t border-slate-700 pt-0.5 text-[9px] font-semibold text-center">Authorized Signatory</div>
+              </div>
+            </div>
+
+            <!-- App Branding Footer -->
+            <div class="mt-3 pt-1.5 border-t border-dashed border-slate-300 text-center text-[8px] text-slate-400">
+              Generated using <strong>Invoice Manager</strong> — Developed by <strong>FRIENDS ENTERPRISES</strong>
+            </div>
+
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: PARTY / CUSTOMER MASTER ==================== -->
+    <section id="view-parties" class="hidden space-y-5">
+      <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 space-y-4">
+        <div class="border-b pb-3">
+          <h2 class="text-base font-extrabold text-slate-900">🏢 कायमस्वरूपी कस्टमर मास्टर (Permanent Party / Client Directory)</h2>
+          <p class="text-xs text-slate-500">इथे फक्त GSTIN टाकून कंपनी शोधून सेव्ह करा किंवा बिल बनवताना ऑटोमॅटिक सेव्ह झालेले सर्व कस्टमर्स इथे कायमस्वरूपी पहा.</p>
+        </div>
+
+        <!-- Add New Party by GSTIN -->
+        <div class="bg-emerald-50/70 p-4 rounded-xl border border-emerald-200 grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+          <div class="sm:col-span-3">
+            <label class="block text-[11px] font-bold text-emerald-950 mb-1">१५-अंकी GSTIN टाका *</label>
+            <input type="text" id="p-gstin" maxlength="15" placeholder="27AAACM3025E1ZZ" class="w-full px-3 py-2 text-xs uppercase font-mono border border-emerald-300 rounded-lg bg-white" />
+          </div>
+          <div class="sm:col-span-2">
+            <button type="button" onclick="lookupPartyInMasterTab()" class="w-full px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-extrabold">
+              ⚡ GSTIN शोधा
+            </button>
+          </div>
+          <div class="sm:col-span-3">
+            <label class="block text-[11px] font-bold text-slate-700 mb-1">कंपनीचे नाव *</label>
+            <input type="text" id="p-name" placeholder="कंपनीचे कायदेशीर नाव" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white" />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-[11px] font-bold text-slate-700 mb-1">पत्ता व पिनकोड</label>
+            <input type="text" id="p-addr" placeholder="MIDC Pune - 411026" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white" />
+          </div>
+          <div class="sm:col-span-2">
+            <button type="button" onclick="addPartyManually()" class="w-full px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-extrabold">
+              💾 सेव्ह करा
+            </button>
+          </div>
+        </div>
+
+        <!-- Saved Parties Table -->
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-slate-100 text-slate-700 font-bold border-b border-slate-200">
+                <th class="p-3">#</th>
+                <th class="p-3">कंपनीचे नाव</th>
+                <th class="p-3">GSTIN व PAN</th>
+                <th class="p-3">राज्य (State)</th>
+                <th class="p-3">पत्ता</th>
+                <th class="p-3 text-center">कृती (Action)</th>
+              </tr>
+            </thead>
+            <tbody id="parties-tbody" class="divide-y divide-slate-200"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: ITEM MASTER CATALOG ==================== -->
+    <section id="view-master" class="hidden space-y-5">
+      <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 space-y-4">
+        <div class="border-b pb-3">
+          <h2 class="text-base font-extrabold text-slate-900">📦 कायमस्वरूपी आयटम मास्टर (Permanent Item Catalog)</h2>
+          <p class="text-xs text-slate-500">तुमच्या वस्तू किंवा सेवा एकदा इथे सेव्ह करून ठेवा. त्या कायमस्वरूपी राहतील आणि नवीन बिल/कोटेशन बनवताना एका क्लिकवर निवडता येतील.</p>
+        </div>
+
+        <!-- Add New Master Item Form -->
+        <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+          <div class="sm:col-span-4">
+            <label class="block text-[11px] font-bold text-slate-700 mb-1">वस्तूचे / सेवेचे नाव *</label>
+            <input type="text" id="m-item-name" placeholder="उदा. Heavy Duty MS Trolley" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white" />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-[11px] font-bold text-slate-700 mb-1">HSN / SAC कोड</label>
+            <input type="text" id="m-item-hsn" placeholder="उदा. 8716" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white" />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-[11px] font-bold text-slate-700 mb-1">विक्री दर (Rate ₹) *</label>
+            <input type="number" id="m-item-rate" placeholder="12500" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white" />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-[11px] font-bold text-slate-700 mb-1">GST दर (%)</label>
+            <select id="m-item-gst" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white">
+              <option value="0">0% (Exempt)</option>
+              <option value="5">5%</option>
+              <option value="12">12%</option>
+              <option value="18" selected>18%</option>
+              <option value="28">28%</option>
+            </select>
+          </div>
+          <div class="sm:col-span-2">
+            <button type="button" onclick="addMasterItem()" class="w-full px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-extrabold shadow-sm">
+              💾 सेव्ह करा
+            </button>
+          </div>
+        </div>
+
+        <!-- Master Items List Table -->
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-slate-100 text-slate-700 font-bold border-b border-slate-200">
+                <th class="p-3">#</th>
+                <th class="p-3">वस्तूचे / सेवेचे नाव</th>
+                <th class="p-3">HSN कोड</th>
+                <th class="p-3 text-right">विक्री दर (Rate)</th>
+                <th class="p-3 text-center">GST %</th>
+                <th class="p-3 text-center">कृती (Action)</th>
+              </tr>
+            </thead>
+            <tbody id="master-items-tbody" class="divide-y divide-slate-200"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: QUOTATIONS LIST ==================== -->
+    <section id="view-quotations" class="hidden space-y-4">
+      <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div>
+            <h2 class="text-base font-extrabold text-slate-900">📋 सर्व कोटेशन्स (Quotations / Estimates)</h2>
+            <p class="text-xs text-slate-500">कोणतेही कोटेशन कधीही दुरुस्त (Edit) करा, कंपनीला फॉरवर्ड करा किंवा एका क्लिकवर पक्क्या GST बिलात रूपांतरित करा.</p>
+          </div>
+          <button type="button" onclick="startNewQuotation()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-extrabold shadow-sm">
+            ➕ नवीन कोटेशन तयार करा
+          </button>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-indigo-50 text-indigo-950 font-bold border-b border-indigo-200">
+                <th class="p-3">कोटेशन क्र.</th>
+                <th class="p-3">तारीख / वैधता</th>
+                <th class="p-3">कंपनीचे नाव व GSTIN</th>
+                <th class="p-3 text-right">अंदाजित रक्कम</th>
+                <th class="p-3 text-center">आवृत्ती</th>
+                <th class="p-3 text-center">कृती (Edit / Forward / Convert)</th>
+              </tr>
+            </thead>
+            <tbody id="saved-quotations-tbody" class="divide-y divide-slate-200"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 5: ALL INVOICES & AUDIT TRAIL ==================== -->
+    <section id="view-invoices" class="hidden space-y-4">
+      <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div>
+            <h2 class="text-base font-extrabold text-slate-900">📄 सर्व सेव्ह केलेली बिले (Tax Invoices, Credit & Debit Notes)</h2>
+            <p class="text-xs text-slate-500">कोणतेही बिल दुरुस्त करण्यासाठी '✏️ Edit Bill' दाबा आणि बदल तपासण्यासाठी '🕒 Audit Log' पहा.</p>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-slate-100 text-slate-700 font-bold border-b border-slate-200">
+                <th class="p-3">बिल क्र.</th>
+                <th class="p-3">तारीख</th>
+                <th class="p-3">ग्राहक व GSTIN</th>
+                <th class="p-3">प्रकार</th>
+                <th class="p-3 text-right">एकूण रक्कम</th>
+                <th class="p-3 text-center">आवृत्ती (Rev)</th>
+                <th class="p-3 text-center">कृती (Actions)</th>
+              </tr>
+            </thead>
+            <tbody id="saved-invoices-tbody" class="divide-y divide-slate-200"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Audit Log Panel -->
+      <div id="audit-panel" class="hidden bg-slate-900 text-slate-100 p-5 rounded-2xl shadow-lg space-y-3">
+        <div class="flex items-center justify-between border-b border-slate-700 pb-2">
+          <h3 class="text-sm font-extrabold text-emerald-400">🛡️ MCA Rule 11(g) Immutable Audit Trail — <span id="audit-inv-title"></span></h3>
+          <button type="button" onclick="document.getElementById('audit-panel').classList.add('hidden')" class="text-xs text-slate-400 hover:text-white">बंद करा ✕</button>
+        </div>
+        <div id="audit-logs-list" class="space-y-2 text-xs"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 6: GSTR-1 & TALLY XML EXPORT ==================== -->
+    <section id="view-reports" class="hidden space-y-5">
+      <div class="bg-amber-50 border border-amber-200 p-3.5 rounded-xl text-xs text-amber-900 font-medium">
+        ℹ️ <strong>कायदेशीर टीप:</strong> फक्त पक्की बिले (Tax Invoices / Credit-Debit Notes) GSTR-1 आणि Tally XML मध्ये एक्सपोर्ट होतात; कोटेशन्स (Estimates) यातून आपोआप वेगळी ठेवली जातात.
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 space-y-3">
+          <h3 class="text-sm font-extrabold text-slate-900">📊 GSTR-1 (B2B / CDNR) सरकारी फॉरमॅट एक्सपोर्ट</h3>
+          <p class="text-xs text-slate-600">तुमच्या चार्टर्ड अकाउंटंटला (CA) GST पोर्टलवर रिटर्न भरण्यासाठी थेट CSV फाइल डाउनलोड करून द्या.</p>
+          <button type="button" onclick="downloadGSTR1CSV()" class="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-extrabold shadow-sm">
+            ⬇️ GSTR-1 CSV डाउनलोड करा
+          </button>
+        </div>
+
+        <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 space-y-3">
+          <h3 class="text-sm font-extrabold text-slate-900">🔄 Tally Prime XML व्हाउचर एक्सपोर्ट</h3>
+          <p class="text-xs text-slate-600">तुमची सर्व बिले आणि GST लेजर्स थेट Tally Prime मध्ये इम्पोर्ट होण्यासाठी मानक XML फाइल तयार करा.</p>
+          <button type="button" onclick="downloadTallyXML()" class="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-extrabold shadow-sm">
+            ⬇️ Tally Prime XML डाउनलोड करा
+          </button>
+        </div>
+      </div>
+
+      <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+        <h3 class="text-xs font-extrabold text-slate-700 uppercase mb-2">Tally Prime XML लाइव्ह प्रिव्ह्यू (CA तपासणीसाठी)</h3>
+        <pre id="tally-xml-preview" class="bg-slate-900 text-emerald-300 p-4 rounded-xl text-[11px] overflow-x-auto max-h-80 font-mono"></pre>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 7: CLOUD SYNC, BACKUP & COMPANY SETTINGS ==================== -->
+    <section id="view-settings" class="hidden max-w-4xl mx-auto space-y-6">
+      
+      <!-- CLOUD SYNC & BACKUP CARD -->
+      <div class="bg-gradient-to-br from-slate-900 to-blue-950 text-white p-6 rounded-2xl shadow-lg space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-700 pb-3">
+          <div>
+            <h2 class="text-base font-extrabold text-sky-300">☁️ Online Cloud Sync (मोबाईल + लॅपटॉप डेटा सिंक) व बॅकअप</h2>
+            <p class="text-xs text-slate-300">बाहेर गेल्यावर इंटरनेटवरून मोबाईलवर किंवा कोणत्याही लॅपटॉपवर तुमची बिले, कोटेशन्स, कस्टमर मास्टर, आयटम मास्टर व लोगो आपोआप दिसण्यासाठी खालील सेटअप वापरा.</p>
+          </div>
+          <span id="sync-status-text" class="text-[11px] font-bold px-3 py-1 rounded-full bg-slate-800 text-slate-300">ऑफलाइन मोड (Local)</span>
+        </div>
+
+        <!-- Option A: Supabase Live Cloud Sync -->
+        <div class="bg-slate-800/70 p-4 rounded-xl border border-slate-700 space-y-3">
+          <h3 class="text-xs font-extrabold text-emerald-400">पर्याय १: Live Cloud Sync (Supabase मोफत खाते जोडा)</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-[10px] font-bold text-slate-300 mb-1">Supabase Project URL</label>
+              <input type="text" id="cloud-url" value="https://ugytulfzfkkdzkojgou.supabase.co" placeholder="https://xyz.supabase.co" class="w-full px-3 py-2 text-xs text-slate-900 rounded-lg bg-white" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-slate-300 mb-1">Supabase API Key (sb_publishable / anon)</label>
+              <input type="text" id="cloud-key" placeholder="sb_publishable_... किंवा eyJ..." class="w-full px-3 py-2 text-xs text-slate-900 rounded-lg bg-white" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-slate-300 mb-1">तुमचा Workspace ID (पासकोड)</label>
+              <input type="text" id="cloud-workspace" value="friends-enterprises-main" class="w-full px-3 py-2 text-xs text-slate-900 font-bold rounded-lg bg-white" />
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <details class="text-[11px] text-sky-300 cursor-pointer">
+              <summary class="font-bold underline">Supabase मध्ये टेबल तयार करण्याची १-मिनिटाची पायरी पहा</summary>
+              <pre class="mt-2 bg-slate-950 text-emerald-300 p-2.5 rounded text-[10px] overflow-x-auto">create table app_sync (
+  workspace_id text primary key,
+  payload jsonb,
+  updated_at timestamptz default now()
+);
+alter table app_sync disable row level security;</pre>
+            </details>
+            <div class="flex gap-2">
+              <button type="button" onclick="pullFromCloud()" class="px-3.5 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-lg text-xs font-bold">⬇️ Cloud मधून डेटा आणा</button>
+              <button type="button" onclick="saveCloudConfigAndPush()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-extrabold">☁️ Connect & Sync करा</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Option B: 1-Click JSON Backup & Restore -->
+        <div class="bg-slate-800/70 p-4 rounded-xl border border-slate-700 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 class="text-xs font-extrabold text-amber-300">पर्याय २: झटपट फाईल बॅकअप व रिस्टोअर (WhatsApp / Google Drive द्वारे)</h3>
+            <p class="text-[11px] text-slate-300">संपूर्ण डेटाची एक बॅकअप फाइल डाउनलोड करून स्वतःच्या WhatsApp वर पाठवा आणि दुसऱ्या फोनवर रिस्टोअर करा.</p>
+          </div>
+          <div class="flex gap-2">
+            <button type="button" onclick="exportFullBackup()" class="px-3.5 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 rounded-lg text-xs font-extrabold">⬇️ पूर्ण बॅकअप घ्या</button>
+            <input type="file" id="import-backup-file" accept=".json" onchange="importFullBackup(event)" class="hidden" />
+            <button type="button" onclick="document.getElementById('import-backup-file').click()" class="px-3.5 py-2 bg-slate-700 hover:bg-slate-600 text-white rounded-lg text-xs font-bold">⬆️ बॅकअप रिस्टोअर करा</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- COMPANY PROFILE, LOGO, STAMP & SIGNATURE -->
+      <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-5">
+        <div class="border-b pb-3">
+          <h2 class="text-base font-extrabold text-slate-900">⚙️ कंपनी प्रोफाईल, स्वतःचा लोगो, सही व शिक्का सेटिंग्ज</h2>
+          <p class="text-xs text-slate-500">इथे भरलेली माहिती आणि अपलोड केलेला लोगो/शिक्का तुमच्या प्रत्येक बिलावर व कोटेशनवर आपोआप छापून येईल.</p>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">तुमच्या कंपनीचे नाव (Seller Name)</label>
+            <input type="text" id="set-company-name" value="FRIENDS ENTERPRISES" class="w-full px-3 py-2 text-xs font-bold border border-slate-300 rounded-lg" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">तुमचा १५-अंकी GSTIN</label>
+            <input type="text" id="set-company-gstin" value="27AABCF1234M1Z2" class="w-full px-3 py-2 text-xs font-mono border border-slate-300 rounded-lg" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">MSME Udyam नंबर</label>
+            <input type="text" id="set-msme" value="UDYAM-MH-26-0123456" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">पेमेंटसाठी UPI ID</label>
+            <input type="text" id="set-upi" value="friendsenterprises@okhdfcbank" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg" />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-bold text-slate-700 mb-1">कंपनीचा पूर्ण पत्ता</label>
+            <input type="text" id="set-address" value="Wakad, Pimpri-Chinchwad, Pune, Maharashtra - 411057" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">बँकेचे नाव आणि शाखा</label>
+            <input type="text" id="set-bank" value="HDFC Bank, Wakad Branch" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">खाते क्रमांक आणि IFSC</label>
+            <input type="text" id="set-ac" value="A/C: 50200012345678 | IFSC: HDFC0001234" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-3 border-t">
+          <!-- 1. Custom Business Logo -->
+          <div class="p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-2.5">
+            <h3 class="text-xs font-extrabold text-slate-800">१. कंपनीचा लोगो (Corner Logo)</h3>
+            <p class="text-[11px] text-slate-500">बिलाच्या डाव्या कोपऱ्यात तुमचा लोगो अपलोड करा.</p>
+            
+            <div class="w-full h-20 bg-white border border-dashed border-slate-300 rounded-lg flex items-center justify-center overflow-hidden">
+              <img id="set-logo-preview" src="" alt="Logo Preview" class="hidden max-h-16 max-w-[85%] object-contain" />
+              <span id="set-logo-empty" class="text-[10px] text-slate-400">लोगो निवडलेला नाही</span>
+            </div>
+
+            <input type="file" id="input-logo-file" accept="image/*" onchange="handleImageUpload(event, 'logo')" class="hidden" />
+            <div class="flex flex-wrap gap-2 pt-1">
+              <button type="button" onclick="document.getElementById('input-logo-file').click()" class="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-[11px] font-bold">
+                📁 लोगो निवडा / बदला
+              </button>
+              <button type="button" onclick="clearMedia('logo')" class="px-3 py-1.5 bg-red-100 hover:bg-red-200 text-red-700 rounded-lg text-[11px] font-bold">
+                🗑️ लोगो काढा
+              </button>
+            </div>
+          </div>
+
+          <!-- 2. Transparent Company Stamp -->
+          <div class="p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-2.5">
+            <h3 class="text-xs font-extrabold text-slate-800">२. कंपनीचा शिक्का (Stamp)</h3>
+            <p class="text-[11px] text-slate-500">कोऱ्या कागदावर शिक्का मारून फोटो निवडा; पांढरा भाग पारदर्शक होईल.</p>
+
+            <div class="w-full h-20 bg-white border border-dashed border-slate-300 rounded-lg flex items-center justify-center overflow-hidden">
+              <img id="set-stamp-preview" src="" alt="Stamp Preview" class="hidden max-h-16 max-w-[85%] object-contain stamp-img" />
+              <span id="set-stamp-empty" class="text-[10px] text-slate-400">शिक्का निवडलेला नाही</span>
+            </div>
+
+            <input type="file" id="input-stamp-file" accept="image/*" onchange="handleStampUpload(event)" class="hidden" />
+            <div class="flex flex-wrap gap-2 pt-1">
+              <button type="button" onclick="document.getElementById('input-stamp-file').click()" class="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-[11px] font-bold">
+                📁 शिक्का निवडा
+              </button>
+              <button type="button" onclick="clearMedia('stamp')" class="px-3 py-1.5 bg-red-100 hover:bg-red-200 text-red-700 rounded-lg text-[11px] font-bold">
+                🗑️ शिक्का काढा
+              </button>
+            </div>
+          </div>
+
+          <!-- 3. Touch/Mouse Signature Pad -->
+          <div class="p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-2">
+            <h3 class="text-xs font-extrabold text-slate-800">३. डिजिटल सही (Signature)</h3>
+            <p class="text-[11px] text-slate-500">खालील बॉक्समध्ये बोटाने किंवा माऊसने सही करा:</p>
+            <canvas id="sign-canvas" width="220" height="80" class="bg-white border border-slate-300 rounded-lg cursor-crosshair w-full"></canvas>
+            <div class="flex flex-wrap justify-between gap-1 pt-1">
+              <button type="button" onclick="clearCanvas()" class="px-2.5 py-1 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-lg text-[10px] font-bold">पुसून पुन्हा करा</button>
+              <button type="button" onclick="saveCanvasSignature()" class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[10px] font-bold">✓ सही सेव्ह करा</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="pt-3 flex justify-end">
+          <button type="button" onclick="saveCompanySettings()" class="px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-extrabold shadow">
+            💾 सर्व कंपनी सेटिंग्ज सेव्ह करा
+          </button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    // ==================== SAFE STORAGE HELPER ====================
+    function safeSetStorage(key, val) {
+      try {
+        localStorage.setItem(key, val);
+      } catch (err) {
+        console.warn('Storage quota warning:', err);
+      }
+    }
+
+    // ==================== ALL INDIAN GST STATE CODES ====================
+    const INDIAN_STATES = {
+      '01': 'Jammu & Kashmir', '02': 'Himachal Pradesh', '03': 'Punjab', '04': 'Chandigarh',
+      '05': 'Uttarakhand', '06': 'Haryana', '07': 'Delhi', '08': 'Rajasthan',
+      '09': 'Uttar Pradesh', '10': 'Bihar', '11': 'Sikkim', '12': 'Arunachal Pradesh',
+      '13': 'Nagaland', '14': 'Manipur', '15': 'Mizoram', '16': 'Tripura',
+      '17': 'Meghalaya', '18': 'Assam', '19': 'West Bengal', '20': 'Jharkhand',
+      '21': 'Odisha', '22': 'Chhattisgarh', '23': 'Madhya Pradesh', '24': 'Gujarat',
+      '26': 'Dadra & Nagar Haveli and Daman & Diu', '27': 'Maharashtra', '29': 'Karnataka',
+      '30': 'Goa', '31': 'Lakshadweep', '32': 'Kerala', '33': 'Tamil Nadu',
+      '34': 'Puducherry', '35': 'Andaman & Nicobar Islands', '36': 'Telangana',
+      '37': 'Andhra Pradesh', '38': 'Ladakh', '97': 'Other Territory'
+    };
+
+    // ==================== BUILT-IN MAJOR INDIAN COMPANIES DIRECTORY ====================
+    const BUILTIN_GST_DIRECTORY = {
+      '27AAACM3025E1ZZ': { name: 'MAHINDRA & MAHINDRA LIMITED', address: 'Gateway Building, Apollo Bunder, Mumbai / Chakan MIDC, Pune, Maharashtra - 410501' },
+      '27AAACT2727Q1ZW': { name: 'TATA MOTORS LIMITED', address: 'Bombay House, 24 Homi Mody Street / Pimpri Industrial Area, Pune, Maharashtra - 411018' },
+      '27AAACS6634J1Z9': { name: 'SKODA AUTO VOLKSWAGEN INDIA PRIVATE LIMITED', address: 'E1, MIDC Industrial Area Phase III, Village Nigoje, Maval, Pune, Maharashtra - 410501' },
+      '27AABCG7654D1Z1': { name: 'GESTAMP AUTOMOTIVE INDIA PRIVATE LIMITED', address: 'Plot No. A-1/2, Chakan Industrial Area Phase II, Pune, Maharashtra - 410501' },
+      '27AABCJ8921K1Z8': { name: 'JBM SODECIA TECHNOLOGIES PRIVATE LIMITED', address: 'Plot No. B-4, Chakan MIDC, Pune, Maharashtra - 410501' },
+      '27AABCK4312M1Z4': { name: 'KION INDIA PRIVATE LIMITED', address: 'Plot No. C-11, Chakan MIDC Phase II, Pune, Maharashtra - 410501' },
+      '27AABCH5123P1Z6': { name: 'HAHN & KOLB TOOLS PRIVATE LIMITED', address: 'Baner Road, Pune, Maharashtra - 411045' },
+      '27AABCA1234F1Z5': { name: 'Apex Industrial Solutions Pvt Ltd', address: 'Plot No. 42, MIDC Bhosari, Pune - 411026' }
+    };
+
+    // ==================== MOD-36 OFFICIAL GSTIN CHECKSUM VALIDATOR ====================
+    function verifyGSTINChecksum(gstin) {
+      if (!gstin || gstin.length !== 15) return false;
+      const pattern = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/;
+      if (!pattern.test(gstin)) return false;
+
+      const chars = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+      let sum = 0;
+      for (let i = 0; i < 14; i++) {
+        const codePoint = chars.indexOf(gstin[i]);
+        if (codePoint === -1) return false;
+        const factor = (i % 2 === 0) ? 1 : 2;
+        const product = codePoint * factor;
+        const digit = Math.floor(product / 36) + (product % 36);
+        sum += digit;
+      }
+      const checkCode = (36 - (sum % 36)) % 36;
+      return chars[checkCode] === gstin[14];
+    }
+
+    // ==================== FREE PUBLIC GSTIN LOOKUP ENGINE (WITH CORS PROXY) ====================
+    async function lookupGSTINDetails(gstin) {
+      const clean = gstin.toUpperCase().trim();
+      if (clean.length !== 15) {
+        return { ok: false, error: 'कृपया १५-अंकी GSTIN पूर्ण भरा.' };
+      }
+
+      const stateCode = clean.substring(0, 2);
+      const stateName = INDIAN_STATES[stateCode] || 'Unknown State';
+      const pan = clean.substring(2, 12);
+      const isChecksumValid = verifyGSTINChecksum(clean);
+
+      const cached = savedParties.find(p => p.gstin === clean);
+      if (cached && cached.name) {
+        return {
+          ok: true,
+          source: 'Saved Party Master',
+          name: cached.name,
+          address: cached.address,
+          stateCode,
+          stateName,
+          pan
+        };
+      }
+
+      if (BUILTIN_GST_DIRECTORY[clean]) {
+        return {
+          ok: true,
+          source: 'Verified Directory',
+          name: BUILTIN_GST_DIRECTORY[clean].name,
+          address: BUILTIN_GST_DIRECTORY[clean].address,
+          stateCode,
+          stateName,
+          pan
+        };
+      }
+
+      const targetUrl = `https://sheet.gstincheck.co.in/check/free/${clean}`;
+      const endpoints = [
+        targetUrl,
+        `https://api.allorigins.win/raw?url=${encodeURIComponent(targetUrl)}`,
+        `https://corsproxy.io/?${encodeURIComponent(targetUrl)}`
+      ];
+
+      for (const endpoint of endpoints) {
+        try {
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 5000);
+          const res = await fetch(endpoint, { signal: controller.signal });
+          clearTimeout(timer);
+          if (!res.ok) continue;
+          const json = await res.json();
+
+          const d = json.data || json.taxpayerInfo || json;
+          const legalName = d.tradeNam || d.lgnm || d.trade_name || d.legal_name;
+          if (legalName) {
+            let addrStr = '';
+            if (d.pradr && d.pradr.adr) {
+              addrStr = d.pradr.adr;
+            } else if (d.pradr && d.pradr.addr) {
+              const a = d.pradr.addr;
+              addrStr = [a.bno, a.flno, a.bnm, a.st, a.loc, a.dst, a.stcd, a.pncd].filter(Boolean).join(', ');
+            } else if (typeof d.address === 'string') {
+              addrStr = d.address;
+            }
+
+            return {
+              ok: true,
+              source: 'Live GST Registry',
+              name: legalName,
+              address: addrStr || `${stateName} (State Code: ${stateCode})`,
+              stateCode,
+              stateName,
+              pan
+            };
+          }
+        } catch (e) {}
+      }
+
+      return {
+        ok: true,
+        source: 'Offline GSTIN Parser',
+        name: '',
+        address: '',
+        stateCode,
+        stateName,
+        pan,
+        isChecksumValid
+      };
+    }
+
+    // ==================== STATE & INITIAL DATA ====================
+    let companySettings = JSON.parse(localStorage.getItem('im_company_settings')) || {
+      name: 'FRIENDS ENTERPRISES',
+      gstin: '27AABCF1234M1Z2',
+      msme: 'UDYAM-MH-26-0123456',
+      upi: 'friendsenterprises@okhdfcbank',
+      address: 'Wakad, Pimpri-Chinchwad, Pune, Maharashtra - 411057',
+      bank: 'HDFC Bank, Wakad Branch',
+      ac: 'A/C: 50200012345678 | IFSC: HDFC0001234',
+      logo: '',
+      stamp: '',
+      sign: ''
+    };
+
+    let savedParties = JSON.parse(localStorage.getItem('im_saved_parties')) || [
+      { id: 'P-1', gstin: '27AABCA1234F1Z5', name: 'Apex Industrial Solutions Pvt Ltd', state: '27', address: 'Plot No. 42, MIDC Bhosari, Pune - 411026' },
+      { id: 'P-2', gstin: '27AAACM3025E1ZZ', name: 'Mahindra & Mahindra Ltd.', state: '27', address: 'Chakan MIDC Phase II, Pune - 410501' }
+    ];
+
+    let masterItems = JSON.parse(localStorage.getItem('im_master_items')) || [
+      { id: 'M-1', name: 'Heavy Duty Material Handling Trolley', hsn: '8716', rate: 12500, gst: 18 },
+      { id: 'M-2', name: 'Industrial MS Pallet Rack (Heavy)', hsn: '7308', rate: 18500, gst: 18 },
+      { id: 'M-3', name: 'Cotton Formal Shirt (Size 42)', hsn: '6205', rate: 1200, gst: 5 }
+    ];
+
+    let cloudConfig = JSON.parse(localStorage.getItem('im_cloud_config')) || {
+      url: 'https://ugytulfzfkkdzkojgou.supabase.co',
+      key: '',
+      workspace: 'friends-enterprises-main'
+    };
+
+    let currentItems = [
+      { name: 'Heavy Duty Material Handling Trolley', hsn: '8716', qty: 2, rate: 12500, gst: 18 }
+    ];
+
+    let savedInvoices = JSON.parse(localStorage.getItem('im_saved_invoices')) || [];
+    let savedQuotations = JSON.parse(localStorage.getItem('im_saved_quotations')) || [];
+    let editingDocId = null;
+    let editingDocKind = null;
+
+    let undoStack = [];
+    let redoStack = [];
+
+    const barcodeCatalog = {
+      'FE-SH-42': { name: 'Cotton Formal Shirt (Size 42)', hsn: '6205', qty: 1, rate: 1200, gst: 5 },
+      'FE-TR-01': { name: 'Industrial MS Pallet Trolley', hsn: '8716', qty: 1, rate: 8500, gst: 18 }
+    };
+
+    // ==================== INITIALIZATION ====================
+    window.onload = async () => {
+      populateStatesDropdown();
+      loadSettingsToForm();
+      loadCloudConfigToForm();
+
+      if (savedInvoices.length === 0) {
+        const sample = buildCurrentDocumentObject('SAMPLE-001');
+        sample.revision = 1;
+        sample.auditLogs = [
+          { time: '07-12-2026 10:30 AM', user: 'Admin (FRIENDS ENTERPRISES)', action: 'CREATED', detail: 'नवीन GST इनव्हॉइस तयार केले (₹29,500.00)' }
+        ];
+        savedInvoices.push(sample);
+        safeSetStorage('im_saved_invoices', JSON.stringify(savedInvoices));
+      }
+      if (savedQuotations.length === 0) {
+        const sampleQtn = {
+          id: 'QTN-SAMPLE-01',
+          invNo: 'QTN/26-27/0101',
+          invDate: '2026-12-07',
+          invType: 'QUOTATION',
+          validUntil: '2026-12-22',
+          delivery: '7 to 10 Working Days',
+          subject: 'Supply of Heavy Duty Industrial Trolleys',
+          custName: 'Mahindra & Mahindra Ltd.',
+          custGstin: '27AAACM3025E1ZZ',
+          custState: '27',
+          custAddr: 'Chakan MIDC Phase II, Pune - 410501',
+          items: [{ name: 'Custom Industrial Material Trolley', hsn: '8716', qty: 5, rate: 14000, gst: 18 }],
+          totals: { isIntraState: true, totalTaxable: 70000, totalCGST: 6300, totalSGST: 6300, totalIGST: 0, roundOff: 0, grandTotal: 82600 },
+          revision: 1
+        };
+        savedQuotations.push(sampleQtn);
+        safeSetStorage('im_saved_quotations', JSON.stringify(savedQuotations));
+      }
+
+      refreshPartiesUI();
+      refreshMasterDropdown();
+      renderMasterTable();
+      renderItemRows();
+      updatePreview();
+      renderSavedInvoicesTable();
+      renderSavedQuotationsTable();
+      setupSignaturePad();
+
+      if (cloudConfig.url && cloudConfig.key) {
+        await pullFromCloud(true);
+      }
+    };
+
+    function populateStatesDropdown() {
+      const sel = document.getElementById('cust-state');
+      sel.innerHTML = '';
+      const sellerCode = companySettings.gstin.substring(0, 2);
+      Object.entries(INDIAN_STATES).forEach(([code, name]) => {
+        const opt = document.createElement('option');
+        opt.value = code;
+        const taxLabel = code === sellerCode ? 'राज्यांतर्गत - CGST+SGST' : 'आंतरराज्यीय - IGST';
+        opt.textContent = `${code} - ${name} (${taxLabel})`;
+        if (code === '27') opt.selected = true;
+        sel.appendChild(opt);
+      });
+    }
+
+    function switchTab(tab) {
+      ['create', 'parties', 'master', 'quotations', 'invoices', 'reports', 'settings'].forEach(t => {
+        document.getElementById('view-' + t).classList.add('hidden');
+        const btn = document.getElementById('tab-' + t);
+        btn.classList.remove('bg-blue-600', 'text-white');
+        btn.classList.add('text-slate-300');
+      });
+      document.getElementById('view-' + tab).classList.remove('hidden');
+      const activeBtn = document.getElementById('tab-' + tab);
+      activeBtn.classList.add('bg-blue-600', 'text-white');
+      activeBtn.classList.remove('text-slate-300');
+
+      if (tab === 'parties') refreshPartiesUI();
+      if (tab === 'master') renderMasterTable();
+      if (tab === 'invoices') renderSavedInvoicesTable();
+      if (tab === 'quotations') renderSavedQuotationsTable();
+      if (tab === 'reports') updateTallyPreview();
+      if (tab === 'settings') refreshSettingsMediaPreviews();
+    }
+
+    // ==================== LIVE GSTIN INPUT & AUTO-FILL HANDLERS ====================
+    function onGstinInputLive() {
+      const gstinInput = document.getElementById('cust-gstin');
+      const val = gstinInput.value.toUpperCase().trim();
+      gstinInput.value = val;
+      const statusEl = document.getElementById('gstin-status');
+      const panBadge = document.getElementById('gstin-pan-badge');
+
+      if (val.length >= 12) {
+        panBadge.textContent = 'PAN: ' + val.substring(2, 12);
+      } else {
+        panBadge.textContent = 'PAN: -';
+      }
+
+      if (val.length === 0) {
+        statusEl.textContent = 'ℹ️ Unregistered / B2C ग्राहक';
+        statusEl.className = 'text-[11px] font-semibold text-slate-500';
+        recordAndRender();
+        return;
+      }
+
+      if (val.length >= 2) {
+        const stateCode = val.substring(0, 2);
+        const stateSelect = document.getElementById('cust-state');
+        if (INDIAN_STATES[stateCode]) {
+          stateSelect.value = stateCode;
+        }
+      }
+
+      if (val.length === 15) {
+        const stateCode = val.substring(0, 2);
+        const stateName = INDIAN_STATES[stateCode] || stateCode;
+        const taxType = stateCode === companySettings.gstin.substring(0, 2) ? 'CGST + SGST लागू' : 'IGST लागू';
+        const checksumOk = verifyGSTINChecksum(val);
+        if (checksumOk) {
+          statusEl.textContent = `✓ अचूक ${stateName} (${stateCode}) GSTIN — ${taxType} | माहिती शोधत आहे...`;
+          statusEl.className = 'text-[11px] font-bold text-emerald-700';
+        } else {
+          statusEl.textContent = '⚠️ १५-अंकी GSTIN तपासत आहे...';
+          statusEl.className = 'text-[11px] font-semibold text-amber-600';
+        }
+        fetchCustomerFromGSTIN(true);
+      } else {
+        statusEl.textContent = `अंक टाइप केले: ${val.length}/15`;
+        statusEl.className = 'text-[11px] font-semibold text-slate-600';
+      }
+      recordAndRender();
+    }
+
+    async function fetchCustomerFromGSTIN(silentFallback = false) {
+      const gstin = document.getElementById('cust-gstin').value.toUpperCase().trim();
+      const statusEl = document.getElementById('gstin-status');
+      const btn = document.getElementById('btn-fetch-gstin');
+
+      if (gstin.length !== 15) {
+        if (!silentFallback) alert('कृपया कस्टमरचा पूर्ण १५-अंकी GSTIN नंबर टाका.');
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = '⏳ शोधत आहे...';
+      statusEl.textContent = '🔄 GST डेटाबेसवरून कंपनीचे नाव व पत्ता तपासत आहे...';
+      statusEl.className = 'text-[11px] font-bold text-blue-700';
+
+      const result = await lookupGSTINDetails(gstin);
+
+      btn.disabled = false;
+      btn.textContent = '⚡ माहिती शोधा (Auto-Fill)';
+
+      if (!result.ok) {
+        statusEl.textContent = '⚠️ ' + result.error;
+        statusEl.className = 'text-[11px] font-bold text-red-600';
+        return;
+      }
+
+      if (INDIAN_STATES[result.stateCode]) {
+        document.getElementById('cust-state').value = result.stateCode;
+      }
+      document.getElementById('gstin-pan-badge').textContent = 'PAN: ' + result.pan;
+
+      const taxType = result.stateCode === companySettings.gstin.substring(0, 2) ? 'CGST + SGST लागू' : 'IGST लागू';
+
+      if (result.name) {
+        document.getElementById('cust-name').value = result.name;
+        if (result.address) document.getElementById('cust-address').value = result.address;
+        statusEl.textContent = `✓ माहिती भरली (${result.source}) | राज्य: ${result.stateName} (${taxType})`;
+        statusEl.className = 'text-[11px] font-bold text-emerald-700';
+        autoSavePartyIfNew(gstin, result.name, result.stateCode, result.address);
+      } else {
+        statusEl.textContent = `✓ राज्य (${result.stateName}) व PAN (${result.pan}) सेट झाले (${taxType}). मोफत सर्व्हरवरून नाव न आल्यास वरच्या "🌐 GST पोर्टलवर नाव तपासा" लिंकवरून नाव कॉपी करा — ते कायमचे सेव्ह राहील.`;
+        statusEl.className = 'text-[11px] font-semibold text-amber-700';
+      }
+
+      recordAndRender();
+    }
+
+    // ==================== PARTY / CUSTOMER MASTER LOGIC ====================
+    function autoSavePartyIfNew(gstin, name, state, address) {
+      if (!gstin || !name) return;
+      const idx = savedParties.findIndex(p => p.gstin === gstin);
+      if (idx === -1) {
+        savedParties.unshift({
+          id: 'P-' + Date.now(),
+          gstin,
+          name,
+          state,
+          address
+        });
+      } else {
+        savedParties[idx] = { ...savedParties[idx], name, state, address };
+      }
+      safeSetStorage('im_saved_parties', JSON.stringify(savedParties));
+      refreshPartiesUI();
+      pushToCloud(true);
+    }
+
+    function saveCurrentPartyToMaster() {
+      const gstin = document.getElementById('cust-gstin').value.toUpperCase().trim();
+      const name = document.getElementById('cust-name').value.trim();
+      const state = document.getElementById('cust-state').value;
+      const address = document.getElementById('cust-address').value.trim();
+
+      if (!name) {
+        alert('कृपया कंपनीचे नाव भरा.');
+        return;
+      }
+      autoSavePartyIfNew(gstin || ('B2C-' + Date.now()), name, state, address);
+      alert(`✓ "${name}" कायमस्वरूपी कस्टमर मास्टरमध्ये सेव्ह झाले!`);
+    }
+
+    async function lookupPartyInMasterTab() {
+      const gstin = document.getElementById('p-gstin').value.toUpperCase().trim();
+      document.getElementById('p-gstin').value = gstin;
+      if (gstin.length !== 15) {
+        alert('कृपया १५-अंकी GSTIN भरा.');
+        return;
+      }
+      const res = await lookupGSTINDetails(gstin);
+      if (res.name) {
+        document.getElementById('p-name').value = res.name;
+        document.getElementById('p-addr').value = res.address;
+        alert(`✓ माहिती सापडली: ${res.name}`);
+      } else {
+        alert(`ℹ️ राज्य (${res.stateName}) व PAN (${res.pan}) ओळखले गेले. कृपया कंपनीचे नाव भरून 'सेव्ह करा' दाबा.`);
+      }
+    }
+
+    function addPartyManually() {
+      const gstin = document.getElementById('p-gstin').value.toUpperCase().trim();
+      const name = document.getElementById('p-name').value.trim();
+      const address = document.getElementById('p-addr').value.trim();
+      if (!name) {
+        alert('कृपया कंपनीचे नाव भरा.');
+        return;
+      }
+      const state = gstin.length >= 2 && INDIAN_STATES[gstin.substring(0, 2)] ? gstin.substring(0, 2) : '27';
+      autoSavePartyIfNew(gstin || ('B2C-' + Date.now()), name, state, address);
+      document.getElementById('p-gstin').value = '';
+      document.getElementById('p-name').value = '';
+      document.getElementById('p-addr').value = '';
+      alert('✓ कस्टमर कायमस्वरूपी सेव्ह झाला!');
+    }
+
+    function deleteParty(id) {
+      if (!confirm('हा कस्टमर यादीतून काढायचा का?')) return;
+      savedParties = savedParties.filter(p => p.id !== id);
+      safeSetStorage('im_saved_parties', JSON.stringify(savedParties));
+      refreshPartiesUI();
+      pushToCloud(true);
+    }
+
+    function selectSavedParty(id) {
+      if (!id) return;
+      const p = savedParties.find(x => x.id === id);
+      if (!p) return;
+      document.getElementById('cust-gstin').value = p.gstin.startsWith('B2C-') ? '' : p.gstin;
+      document.getElementById('cust-name').value = p.name;
+      document.getElementById('cust-state').value = p.state || '27';
+      document.getElementById('cust-address').value = p.address || '';
+      onGstinInputLive();
+    }
+
+    function usePartyForInvoice(id) {
+      selectSavedParty(id);
+      switchTab('create');
+    }
+
+    function refreshPartiesUI() {
+      document.getElementById('party-count').textContent = savedParties.length;
+      const sel = document.getElementById('quick-party-select');
+      sel.innerHTML = '<option value="">🏢 सेव्ह केलेला कस्टमर निवडा (' + savedParties.length + ')...</option>';
+      savedParties.forEach(p => {
+        const opt = document.createElement('option');
+        opt.value = p.id;
+        opt.textContent = `${p.name} (${p.gstin.startsWith('B2C-') ? 'B2C' : p.gstin})`;
+        sel.appendChild(opt);
+      });
+
+      const tbody = document.getElementById('parties-tbody');
+      tbody.innerHTML = '';
+      savedParties.forEach((p, idx) => {
+        const pan = !p.gstin.startsWith('B2C-') && p.gstin.length >= 12 ? p.gstin.substring(2, 12) : '-';
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-slate-50';
+        tr.innerHTML = `
+          <td class="p-3 text-slate-500 font-semibold">${idx + 1}</td>
+          <td class="p-3 font-bold text-slate-900"></td>
+          <td class="p-3 font-mono text-[11px]">
+            <div class="font-bold text-emerald-700">${p.gstin.startsWith('B2C-') ? 'Unregistered' : p.gstin}</div>
+            <div class="text-slate-500">PAN: ${pan}</div>
+          </td>
+          <td class="p-3">${p.state} - ${INDIAN_STATES[p.state] || ''}</td>
+          <td class="p-3 text-slate-600"></td>
+          <td class="p-3 text-center space-x-1.5">
+            <button type="button" onclick="usePartyForInvoice('${p.id}')" class="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-[11px] font-bold">बिल बनवा</button>
+            <button type="button" onclick="deleteParty('${p.id}')" class="px-2.5 py-1 bg-red-100 hover:bg-red-200 text-red-700 rounded-lg text-[11px] font-bold">🗑️</button>
+          </td>
+        `;
+        tr.children[1].textContent = p.name;
+        tr.children[4].textContent = p.address || '-';
+        tbody.appendChild(tr);
+      });
+    }
+
+    // ==================== ITEM MASTER LOGIC ====================
+    function addMasterItem() {
+      const name = document.getElementById('m-item-name').value.trim();
+      const hsn = document.getElementById('m-item-hsn').value.trim() || '8483';
+      const rate = parseFloat(document.getElementById('m-item-rate').value);
+      const gst = parseFloat(document.getElementById('m-item-gst').value);
+
+      if (!name || isNaN(rate) || rate < 0) {
+        alert('कृपया वस्तूचे नाव आणि योग्य विक्री दर (Rate) भरा.');
+        return;
+      }
+
+      masterItems.unshift({
+        id: 'M-' + Date.now(),
+        name,
+        hsn,
+        rate,
+        gst
+      });
+
+      safeSetStorage('im_master_items', JSON.stringify(masterItems));
+      document.getElementById('m-item-name').value = '';
+      document.getElementById('m-item-hsn').value = '';
+      document.getElementById('m-item-rate').value = '';
+
+      refreshMasterDropdown();
+      renderMasterTable();
+      pushToCloud(true);
+      alert('✓ नवीन आयटम कायमस्वरूपी आयटम मास्टरमध्ये सेव्ह झाला!');
+    }
+
+    function deleteMasterItem(id) {
+      if (!confirm('हा आयटम मास्टर यादीतून कायमचा काढायचा का?')) return;
+      masterItems = masterItems.filter(m => m.id !== id);
+      safeSetStorage('im_master_items', JSON.stringify(masterItems));
+      refreshMasterDropdown();
+      renderMasterTable();
+      pushToCloud(true);
+    }
+
+    function refreshMasterDropdown() {
+      document.getElementById('master-count').textContent = masterItems.length;
+      const sel = document.getElementById('quick-master-select');
+      sel.innerHTML = '<option value="">-- सेव्ह केलेला आयटम निवडा (' + masterItems.length + ' उपलब्ध) --</option>';
+      masterItems.forEach(m => {
+        const opt = document.createElement('option');
+        opt.value = m.id;
+        opt.textContent = `${m.name} (HSN: ${m.hsn}) — ₹${m.rate.toLocaleString('en-IN')} + ${m.gst}% GST`;
+        sel.appendChild(opt);
+      });
+    }
+
+    function insertSelectedMasterItem() {
+      const id = document.getElementById('quick-master-select').value;
+      if (!id) {
+        alert('कृपया यादीतून एक आयटम निवडा.');
+        return;
+      }
+      const found = masterItems.find(m => m.id === id);
+      if (!found) return;
+
+      pushUndoState();
+      const existing = currentItems.find(i => i.name === found.name && i.rate === found.rate);
+      if (existing) {
+        existing.qty += 1;
+      } else {
+        currentItems.push({
+          name: found.name,
+          hsn: found.hsn,
+          qty: 1,
+          rate: found.rate,
+          gst: found.gst
+        });
+      }
+      renderItemRows();
+      updatePreview();
+    }
+
+    function renderMasterTable() {
+      const tbody = document.getElementById('master-items-tbody');
+      tbody.innerHTML = '';
+      masterItems.forEach((m, idx) => {
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-slate-50';
+        tr.innerHTML = `
+          <td class="p-3 font-semibold text-slate-500">${idx + 1}</td>
+          <td class="p-3 font-bold text-slate-900"></td>
+          <td class="p-3 font-mono text-slate-600"></td>
+          <td class="p-3 text-right font-extrabold tabular-nums">₹${m.rate.toLocaleString('en-IN')}.00</td>
+          <td class="p-3 text-center"><span class="px-2 py-0.5 rounded bg-blue-100 text-blue-800 font-bold text-[10px]">${m.gst}%</span></td>
+          <td class="p-3 text-center space-x-1.5">
+            <button type="button" onclick="useMasterDirectly('${m.id}')" class="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-[11px] font-bold">+ बिलात टाका</button>
+            <button type="button" onclick="deleteMasterItem('${m.id}')" class="px-2.5 py-1 bg-red-100 hover:bg-red-200 text-red-700 rounded-lg text-[11px] font-bold">🗑️ काढा</button>
+          </td>
+        `;
+        tr.children[1].textContent = m.name;
+        tr.children[2].textContent = m.hsn;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function useMasterDirectly(id) {
+      document.getElementById('quick-master-select').value = id;
+      insertSelectedMasterItem();
+      switchTab('create');
+    }
+
+    // ==================== CLOUD SYNC (SUPABASE REST API) & JSON BACKUP ====================
+    function loadCloudConfigToForm() {
+      document.getElementById('cloud-url').value = cloudConfig.url || 'https://ugytulfzfkkdzkojgou.supabase.co';
+      document.getElementById('cloud-key').value = cloudConfig.key || '';
+      document.getElementById('cloud-workspace').value = cloudConfig.workspace || 'friends-enterprises-main';
+      if (cloudConfig.url && cloudConfig.key) {
+        document.getElementById('cloud-badge').classList.remove('hidden');
+        document.getElementById('sync-status-text').textContent = '☁️ Cloud Connected (' + cloudConfig.workspace + ')';
+        document.getElementById('sync-status-text').className = 'text-[11px] font-bold px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300';
+      }
+    }
+
+    async function saveCloudConfigAndPush() {
+      const url = document.getElementById('cloud-url').value.trim().replace(/\/$/, '');
+      const key = document.getElementById('cloud-key').value.trim();
+      const workspace = document.getElementById('cloud-workspace').value.trim() || 'friends-enterprises-main';
+
+      if (!url || !key) {
+        alert('कृपया Supabase Project URL आणि API Key दोन्ही भरा.');
+        return;
+      }
+
+      cloudConfig = { url, key, workspace };
+      safeSetStorage('im_cloud_config', JSON.stringify(cloudConfig));
+      loadCloudConfigToForm();
+      await pushToCloud(false);
+    }
+
+    async function pushToCloud(silent = false) {
+      if (!cloudConfig.url || !cloudConfig.key) return;
+      const payload = {
+        companySettings,
+        savedParties,
+        masterItems,
+        savedInvoices,
+        savedQuotations
+      };
+
+      try {
+        const res = await fetch(`${cloudConfig.url}/rest/v1/app_sync`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'apikey': cloudConfig.key,
+            'Authorization': `Bearer ${cloudConfig.key}`,
+            'Prefer': 'resolution=merge-duplicates'
+          },
+          body: JSON.stringify({
+            workspace_id: cloudConfig.workspace,
+            payload,
+            updated_at: new Date().toISOString()
+          })
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        document.getElementById('cloud-badge').classList.remove('hidden');
+        if (!silent) alert('✓ तुमचा सर्व डेटा यशस्वीरित्या Cloud वर सिंक झाला!');
+      } catch (err) {
+        if (!silent) alert('⚠️ Cloud Sync त्रुटी: Supabase URL, Key किंवा app_sync टेबल तपासा. (' + err.message + ')');
+      }
+    }
+
+    async function pullFromCloud(silent = false) {
+      if (!cloudConfig.url || !cloudConfig.key) {
+        if (!silent) alert('आधी खाली Supabase URL आणि Key भरून Connect करा.');
+        return;
+      }
+      try {
+        const res = await fetch(`${cloudConfig.url}/rest/v1/app_sync?workspace_id=eq.${encodeURIComponent(cloudConfig.workspace)}&select=payload`, {
+          headers: {
+            'apikey': cloudConfig.key,
+            'Authorization': `Bearer ${cloudConfig.key}`
+          }
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const rows = await res.json();
+        if (rows.length > 0 && rows[0].payload) {
+          const p = rows[0].payload;
+          if (p.companySettings) companySettings = p.companySettings;
+          if (p.savedParties) savedParties = p.savedParties;
+          if (p.masterItems) masterItems = p.masterItems;
+          if (p.savedInvoices) savedInvoices = p.savedInvoices;
+          if (p.savedQuotations) savedQuotations = p.savedQuotations;
+
+          safeSetStorage('im_company_settings', JSON.stringify(companySettings));
+          safeSetStorage('im_saved_parties', JSON.stringify(savedParties));
+          safeSetStorage('im_master_items', JSON.stringify(masterItems));
+          safeSetStorage('im_saved_invoices', JSON.stringify(savedInvoices));
+          safeSetStorage('im_saved_quotations', JSON.stringify(savedQuotations));
+
+          loadSettingsToForm();
+          refreshPartiesUI();
+          refreshMasterDropdown();
+          renderMasterTable();
+          renderSavedInvoicesTable();
+          renderSavedQuotationsTable();
+          updatePreview();
+          document.getElementById('cloud-badge').classList.remove('hidden');
+          if (!silent) alert('✓ Cloud वरून ताजा डेटा यशस्वीरित्या डाउनलोड आणि अपडेट झाला!');
+        } else if (!silent) {
+          alert('ℹ️ या Workspace ID वर Cloud मध्ये अजून डेटा सापडला नाही.');
+        }
+      } catch (err) {
+        if (!silent) alert('⚠️ Cloud मधून डेटा आणताना त्रुटी आली: ' + err.message);
+      }
+    }
+
+    function exportFullBackup() {
+      const backup = {
+        exportedAt: new Date().toISOString(),
+        companySettings,
+        savedParties,
+        masterItems,
+        savedInvoices,
+        savedQuotations
+      };
+      triggerDownload(`Invoice_Manager_Backup_${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(backup, null, 2), 'application/json');
+    }
+
+    function importFullBackup(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const data = JSON.parse(reader.result);
+          if (data.companySettings) companySettings = data.companySettings;
+          if (data.savedParties) savedParties = data.savedParties;
+          if (data.masterItems) masterItems = data.masterItems;
+          if (data.savedInvoices) savedInvoices = data.savedInvoices;
+          if (data.savedQuotations) savedQuotations = data.savedQuotations;
+
+          safeSetStorage('im_company_settings', JSON.stringify(companySettings));
+          safeSetStorage('im_saved_parties', JSON.stringify(savedParties));
+          safeSetStorage('im_master_items', JSON.stringify(masterItems));
+          safeSetStorage('im_saved_invoices', JSON.stringify(savedInvoices));
+          safeSetStorage('im_saved_quotations', JSON.stringify(savedQuotations));
+
+          loadSettingsToForm();
+          refreshPartiesUI();
+          refreshMasterDropdown();
+          renderMasterTable();
+          renderSavedInvoicesTable();
+          renderSavedQuotationsTable();
+          updatePreview();
+          alert('✓ बॅकअप फाइलमधील सर्व डेटा यशस्वीरित्या रिस्टोअर झाला!');
+        } catch (err) {
+          alert('⚠️ अवैध बॅकअप फाइल.');
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    }
+
+    // ==================== DOCUMENT TYPE SWITCH ====================
+    function onDocTypeChange() {
+      const docType = document.getElementById('inv-type').value;
+      const qtnBox = document.getElementById('quotation-extra-fields');
+      const saveBtnText = document.getElementById('save-btn-text');
+      const invNoInput = document.getElementById('inv-number');
+
+      if (docType === 'QUOTATION') {
+        qtnBox.classList.remove('hidden');
+        qtnBox.classList.add('grid');
+        if (!editingDocId && invNoInput.value.startsWith('FE/')) {
+          invNoInput.value = 'QTN/26-27/0' + (101 + savedQuotations.length);
+        }
+        saveBtnText.textContent = editingDocId ? 'कोटेशन अपडेट करा' : 'कोटेशन सेव्ह करा';
+      } else {
+        qtnBox.classList.add('hidden');
+        qtnBox.classList.remove('grid');
+        if (!editingDocId && invNoInput.value.startsWith('QTN/')) {
+          invNoInput.value = 'FE/26-27/0' + (101 + savedInvoices.length);
+        }
+        saveBtnText.textContent = editingDocId ? 'दुरुस्ती सेव्ह करा (Update Bill)' : 'बिल सेव्ह करा';
+      }
+      recordAndRender();
+    }
+
+    function startNewQuotation() {
+      cancelEditMode();
+      document.getElementById('inv-type').value = 'QUOTATION';
+      document.getElementById('inv-number').value = 'QTN/26-27/0' + (101 + savedQuotations.length);
+      onDocTypeChange();
+      switchTab('create');
+    }
+
+    // ==================== UNDO / REDO ENGINE ====================
+    function getSnapshot() {
+      return JSON.stringify({
+        invNo: document.getElementById('inv-number').value,
+        invDate: document.getElementById('inv-date').value,
+        invType: document.getElementById('inv-type').value,
+        validUntil: document.getElementById('qtn-valid-until').value,
+        delivery: document.getElementById('qtn-delivery').value,
+        subject: document.getElementById('qtn-subject').value,
+        custName: document.getElementById('cust-name').value,
+        custGstin: document.getElementById('cust-gstin').value,
+        custState: document.getElementById('cust-state').value,
+        custAddr: document.getElementById('cust-address').value,
+        items: currentItems
+      });
+    }
+
+    function applySnapshot(snapStr) {
+      const s = JSON.parse(snapStr);
+      document.getElementById('inv-number').value = s.invNo;
+      document.getElementById('inv-date').value = s.invDate;
+      document.getElementById('inv-type').value = s.invType;
+      document.getElementById('qtn-valid-until').value = s.validUntil || '2026-12-22';
+      document.getElementById('qtn-delivery').value = s.delivery || '7 to 10 Working Days';
+      document.getElementById('qtn-subject').value = s.subject || '';
+      document.getElementById('cust-name').value = s.custName;
+      document.getElementById('cust-gstin').value = s.custGstin;
+      document.getElementById('cust-state').value = s.custState;
+      document.getElementById('cust-address').value = s.custAddr;
+      currentItems = s.items;
+      renderItemRows();
+      updatePreview();
+    }
+
+    let lastSnapshot = '';
+    function pushUndoState() {
+      if (lastSnapshot) {
+        undoStack.push(lastSnapshot);
+        if (undoStack.length > 50) undoStack.shift();
+        redoStack = [];
+      }
+      lastSnapshot = getSnapshot();
+      updateUndoRedoButtons();
+    }
+
+    function undoAction() {
+      if (undoStack.length === 0) return;
+      redoStack.push(getSnapshot());
+      const prev = undoStack.pop();
+      lastSnapshot = prev;
+      applySnapshot(prev);
+      updateUndoRedoButtons();
+    }
+
+    function redoAction() {
+      if (redoStack.length === 0) return;
+      undoStack.push(getSnapshot());
+      const next = redoStack.pop();
+      lastSnapshot = next;
+      applySnapshot(next);
+      updateUndoRedoButtons();
+    }
+
+    function updateUndoRedoButtons() {
+      document.getElementById('btn-undo').disabled = undoStack.length === 0;
+      document.getElementById('btn-redo').disabled = redoStack.length === 0;
+    }
+
+    function recordAndRender() {
+      pushUndoState();
+      updatePreview();
+    }
+
+    // ==================== ITEMS & BARCODE LOGIC ====================
+    function renderItemRows() {
+      const container = document.getElementById('items-container');
+      container.innerHTML = '';
+
+      currentItems.forEach((item, idx) => {
+        const row = document.createElement('div');
+        row.className = 'grid grid-cols-12 gap-2 items-center bg-slate-50 p-2.5 rounded-xl border border-slate-200';
+
+        const colName = document.createElement('div');
+        colName.className = 'col-span-12 sm:col-span-4';
+        colName.innerHTML = '<label class="block text-[10px] font-bold text-slate-500">वस्तूचे नाव / वर्णन</label>';
+        const inpName = document.createElement('input');
+        inpName.type = 'text';
+        inpName.value = item.name;
+        inpName.className = 'w-full px-2 py-1.5 text-xs border border-slate-300 rounded bg-white';
+        inpName.oninput = (e) => updateItem(idx, 'name', e.target.value);
+        colName.appendChild(inpName);
+
+        const colHsn = document.createElement('div');
+        colHsn.className = 'col-span-4 sm:col-span-2';
+        colHsn.innerHTML = '<label class="block text-[10px] font-bold text-slate-500">HSN</label>';
+        const inpHsn = document.createElement('input');
+        inpHsn.type = 'text';
+        inpHsn.value = item.hsn;
+        inpHsn.className = 'w-full px-2 py-1.5 text-xs border border-slate-300 rounded bg-white';
+        inpHsn.oninput = (e) => updateItem(idx, 'hsn', e.target.value);
+        colHsn.appendChild(inpHsn);
+
+        const colQty = document.createElement('div');
+        colQty.className = 'col-span-4 sm:col-span-2';
+        colQty.innerHTML = '<label class="block text-[10px] font-bold text-slate-500">Qty</label>';
+        const inpQty = document.createElement('input');
+        inpQty.type = 'number';
+        inpQty.min = '1';
+        inpQty.value = item.qty;
+        inpQty.className = 'w-full px-2 py-1.5 text-xs border border-slate-300 rounded bg-white';
+        inpQty.oninput = (e) => updateItem(idx, 'qty', parseFloat(e.target.value) || 0);
+        colQty.appendChild(inpQty);
+
+        const colRate = document.createElement('div');
+        colRate.className = 'col-span-4 sm:col-span-2';
+        colRate.innerHTML = '<label class="block text-[10px] font-bold text-slate-500">दर (Rate)</label>';
+        const inpRate = document.createElement('input');
+        inpRate.type = 'number';
+        inpRate.min = '0';
+        inpRate.value = item.rate;
+        inpRate.className = 'w-full px-2 py-1.5 text-xs border border-slate-300 rounded bg-white';
+        inpRate.oninput = (e) => updateItem(idx, 'rate', parseFloat(e.target.value) || 0);
+        colRate.appendChild(inpRate);
+
+        const colGst = document.createElement('div');
+        colGst.className = 'col-span-8 sm:col-span-1';
+        colGst.innerHTML = '<label class="block text-[10px] font-bold text-slate-500">GST%</label>';
+        const selGst = document.createElement('select');
+        selGst.className = 'w-full px-1 py-1.5 text-xs border border-slate-300 rounded bg-white';
+        [0, 5, 12, 18, 28].forEach(r => {
+          const opt = document.createElement('option');
+          opt.value = r;
+          opt.textContent = r + '%';
+          if (item.gst === r) opt.selected = true;
+          selGst.appendChild(opt);
+        });
+        selGst.onchange = (e) => updateItem(idx, 'gst', parseFloat(e.target.value));
+        colGst.appendChild(selGst);
+
+        const colActions = document.createElement('div');
+        colActions.className = 'col-span-4 sm:col-span-1 flex items-center justify-end gap-1 pt-4';
+
+        const btnSaveMaster = document.createElement('button');
+        btnSaveMaster.type = 'button';
+        btnSaveMaster.textContent = '⭐';
+        btnSaveMaster.title = 'आयटम मास्टरमध्ये कायम सेव्ह करा';
+        btnSaveMaster.className = 'text-amber-500 hover:text-amber-600 font-bold text-sm px-1';
+        btnSaveMaster.onclick = () => saveRowToMaster(idx);
+
+        const btnDel = document.createElement('button');
+        btnDel.type = 'button';
+        btnDel.textContent = '✕';
+        btnDel.title = 'काढून टाका';
+        btnDel.className = 'text-red-500 hover:text-red-700 font-bold text-sm px-1';
+        btnDel.onclick = () => removeItemRow(idx);
+
+        colActions.appendChild(btnSaveMaster);
+        colActions.appendChild(btnDel);
+
+        row.appendChild(colName);
+        row.appendChild(colHsn);
+        row.appendChild(colQty);
+        row.appendChild(colRate);
+        row.appendChild(colGst);
+        row.appendChild(colActions);
+        container.appendChild(row);
+      });
+
+      if (!lastSnapshot) lastSnapshot = getSnapshot();
+    }
+
+    function saveRowToMaster(idx) {
+      const it = currentItems[idx];
+      if (!it.name.trim()) return;
+      const exists = masterItems.some(m => m.name.toLowerCase() === it.name.trim().toLowerCase() && m.rate === it.rate);
+      if (exists) {
+        alert('ℹ️ हा आयटम आधीच तुमच्या आयटम मास्टरमध्ये सेव्ह आहे.');
+        return;
+      }
+      masterItems.unshift({
+        id: 'M-' + Date.now(),
+        name: it.name.trim(),
+        hsn: it.hsn || '8483',
+        rate: it.rate,
+        gst: it.gst
+      });
+      safeSetStorage('im_master_items', JSON.stringify(masterItems));
+      refreshMasterDropdown();
+      renderMasterTable();
+      pushToCloud(true);
+      alert(`✓ "${it.name}" कायमस्वरूपी आयटम मास्टरमध्ये सेव्ह झाला!`);
+    }
+
+    function updateItem(idx, field, val) {
+      pushUndoState();
+      currentItems[idx][field] = val;
+      updatePreview();
+    }
+
+    function addItemRow() {
+      pushUndoState();
+      currentItems.push({ name: 'नवीन वस्तू / सेवा', hsn: '8483', qty: 1, rate: 1000, gst: 18 });
+      renderItemRows();
+      updatePreview();
+    }
+
+    function removeItemRow(idx) {
+      if (currentItems.length === 1) {
+        alert('किमान एक आयटम असणे आवश्यक आहे.');
+        return;
+      }
+      pushUndoState();
+      currentItems.splice(idx, 1);
+      renderItemRows();
+      updatePreview();
+    }
+
+    function handleBarcodeEnter(e) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        quickScanDemo(e.target.value.trim().toUpperCase());
+        e.target.value = '';
+      }
+    }
+
+    function quickScanDemo(code) {
+      const found = barcodeCatalog[code];
+      if (!found) return alert('बारकोड सापडला नाही: ' + code);
+      pushUndoState();
+      const existing = currentItems.find(i => i.name === found.name);
+      if (existing) {
+        existing.qty += 1;
+      } else {
+        currentItems.push({ ...found });
+      }
+      renderItemRows();
+      updatePreview();
+    }
+
+    // ==================== LIVE PREVIEW & GST CALCULATION ====================
+    function calculateTotals() {
+      const sellerState = companySettings.gstin.substring(0, 2);
+      const custState = document.getElementById('cust-state').value;
+      const isIntraState = sellerState === custState;
+
+      let totalTaxable = 0;
+      let totalCGST = 0;
+      let totalSGST = 0;
+      let totalIGST = 0;
+
+      currentItems.forEach(item => {
+        const taxable = +(item.qty * item.rate).toFixed(2);
+        const taxAmt = +(taxable * (item.gst / 100)).toFixed(2);
+        totalTaxable += taxable;
+        if (isIntraState) {
+          const half = +(taxAmt / 2).toFixed(2);
+          totalCGST += half;
+          totalSGST += +(taxAmt - half).toFixed(2);
+        } else {
+          totalIGST += taxAmt;
+        }
+      });
+
+      const exactTotal = totalTaxable + totalCGST + totalSGST + totalIGST;
+      const grandTotal = Math.round(exactTotal);
+      const roundOff = +(grandTotal - exactTotal).toFixed(2);
+
+      return { isIntraState, totalTaxable, totalCGST, totalSGST, totalIGST, roundOff, grandTotal };
+    }
+
+    function updatePreview() {
+      const totals = calculateTotals();
+      const docType = document.getElementById('inv-type').value;
+      const isQuotation = docType === 'QUOTATION';
+
+      document.getElementById('prev-seller-name').textContent = companySettings.name;
+      document.getElementById('prev-seller-addr').textContent = companySettings.address;
+      document.getElementById('prev-seller-gstin').textContent = companySettings.gstin;
+      const sCode = companySettings.gstin.substring(0, 2);
+      document.getElementById('prev-seller-state').textContent = `${sCode}-${INDIAN_STATES[sCode] || 'Maharashtra'}`;
+      document.getElementById('prev-msme-line').textContent = `MSME Udyam Reg: ${companySettings.msme} (45 Days Payment Rule Applicable)`;
+      document.getElementById('prev-bank-name').textContent = `Bank: ${companySettings.bank}`;
+      document.getElementById('prev-bank-ac').textContent = companySettings.ac;
+      document.getElementById('prev-upi-id').textContent = `UPI: ${companySettings.upi}`;
+      document.getElementById('prev-sign-company').textContent = companySettings.name;
+
+      // Logo Update
+      const logoImg = document.getElementById('prev-logo-img');
+      const logoPlaceholder = document.getElementById('prev-logo-placeholder');
+      if (companySettings.logo && companySettings.logo.length > 0) {
+        logoImg.src = companySettings.logo;
+        logoImg.classList.remove('hidden');
+        logoPlaceholder.classList.add('hidden');
+      } else {
+        logoImg.src = '';
+        logoImg.classList.add('hidden');
+        logoPlaceholder.classList.remove('hidden');
+      }
+
+      // Stamp & Sign Update
+      const showSignStamp = document.getElementById('show-sign-stamp').checked;
+      const stampImg = document.getElementById('prev-stamp-img');
+      const signImg = document.getElementById('prev-sign-img');
+      if (showSignStamp && companySettings.stamp) {
+        stampImg.src = companySettings.stamp;
+        stampImg.classList.remove('hidden');
+      } else {
+        stampImg.src = '';
+        stampImg.classList.add('hidden');
+      }
+      if (showSignStamp && companySettings.sign) {
+        signImg.src = companySettings.sign;
+        signImg.classList.remove('hidden');
+      } else {
+        signImg.src = '';
+        signImg.classList.add('hidden');
+      }
+
+      document.getElementById('prev-doc-type').textContent = isQuotation ? 'QUOTATION / ESTIMATE' : docType;
+      document.getElementById('prev-top-left').textContent = isQuotation ? 'Commercial Proposal' : 'Original for Recipient';
+      document.getElementById('prev-top-right').textContent = isQuotation ? 'Not a Tax Invoice' : 'Rule 46 CGST';
+      document.getElementById('prev-party-label').textContent = isQuotation ? 'Quotation To (कंपनी):' : 'Billed To (ग्राहक):';
+      document.getElementById('prev-no-label').textContent = isQuotation ? 'Quotation No:' : 'Invoice No:';
+      document.getElementById('prev-date-label').textContent = isQuotation ? 'Quotation Date:' : 'Invoice Date:';
+
+      const subjBox = document.getElementById('prev-qtn-subject-box');
+      if (isQuotation) {
+        subjBox.classList.remove('hidden');
+        document.getElementById('prev-qtn-subject').textContent = document.getElementById('qtn-subject').value;
+        document.getElementById('prev-meta-row3').innerHTML = `<span>Valid Until:</span><strong>${document.getElementById('qtn-valid-until').value}</strong>`;
+        document.getElementById('prev-meta-row4').innerHTML = `<span>Delivery:</span><strong>${document.getElementById('qtn-delivery').value}</strong>`;
+        document.getElementById('prev-terms-box').innerHTML = `
+          <p class="font-bold text-slate-800">Quotation Terms & Conditions:</p>
+          <p>1. Prices are valid till the validity date mentioned above. GST extra as applicable.</p>
+          <p>2. Delivery within ${document.getElementById('qtn-delivery').value} from confirmed Purchase Order (PO).</p>
+        `;
+      } else {
+        subjBox.classList.add('hidden');
+        document.getElementById('prev-meta-row3').innerHTML = '<span>Reverse Charge:</span><strong>No</strong>';
+        document.getElementById('prev-meta-row4').innerHTML = '<span>Payment Terms:</span><strong>45 Days (MSME)</strong>';
+        document.getElementById('prev-terms-box').innerHTML = `
+          <p class="font-bold text-slate-800">Terms & Declaration:</p>
+          <p>1. Goods once sold will not be taken back without prior approval.</p>
+          <p>2. Subject to Pune Jurisdiction. Certified that particulars are true & correct.</p>
+        `;
+      }
+
+      document.getElementById('prev-inv-no').textContent = document.getElementById('inv-number').value;
+      document.getElementById('prev-inv-date').textContent = document.getElementById('inv-date').value;
+      document.getElementById('prev-cust-name').textContent = document.getElementById('cust-name').value || 'Prospective Client';
+      document.getElementById('prev-cust-addr').textContent = document.getElementById('cust-address').value;
+      document.getElementById('prev-cust-gstin').textContent = document.getElementById('cust-gstin').value || 'Unregistered (B2C)';
+      const stateSelect = document.getElementById('cust-state');
+      document.getElementById('prev-pos').textContent = stateSelect.options[stateSelect.selectedIndex]?.text.split(' (')[0] || '27-Maharashtra';
+
+      // Items Table
+      const tbody = document.getElementById('prev-items-tbody');
+      tbody.innerHTML = '';
+      currentItems.forEach((item, i) => {
+        const taxable = item.qty * item.rate;
+        const lineTotal = taxable * (1 + item.gst / 100);
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td class="border border-slate-300 p-1 text-center">${i + 1}</td>
+          <td class="border border-slate-300 p-1 font-semibold"></td>
+          <td class="border border-slate-300 p-1 text-center"></td>
+          <td class="border border-slate-300 p-1 text-right">${item.qty}</td>
+          <td class="border border-slate-300 p-1 text-right">${item.rate.toFixed(2)}</td>
+          <td class="border border-slate-300 p-1 text-right">${taxable.toFixed(2)}</td>
+          <td class="border border-slate-300 p-1 text-center">${item.gst}%</td>
+          <td class="border border-slate-300 p-1 text-right font-bold">${lineTotal.toFixed(2)}</td>
+        `;
+        tr.children[1].textContent = item.name;
+        tr.children[2].textContent = item.hsn;
+        tbody.appendChild(tr);
+      });
+
+      document.getElementById('prev-taxable').textContent = `₹${totals.totalTaxable.toFixed(2)}`;
+      if (totals.isIntraState) {
+        document.getElementById('row-cgst').classList.remove('hidden');
+        document.getElementById('row-sgst').classList.remove('hidden');
+        document.getElementById('row-igst').classList.add('hidden');
+        document.getElementById('prev-cgst').textContent = `₹${totals.totalCGST.toFixed(2)}`;
+        document.getElementById('prev-sgst').textContent = `₹${totals.totalSGST.toFixed(2)}`;
+      } else {
+        document.getElementById('row-cgst').classList.add('hidden');
+        document.getElementById('row-sgst').classList.add('hidden');
+        document.getElementById('row-igst').classList.remove('hidden');
+        document.getElementById('prev-igst').textContent = `₹${totals.totalIGST.toFixed(2)}`;
+      }
+      document.getElementById('prev-round').textContent = `${totals.roundOff >= 0 ? '+' : ''}₹${totals.roundOff.toFixed(2)}`;
+      document.getElementById('prev-grand').textContent = `₹${totals.grandTotal.toLocaleString('en-IN')}.00`;
+      document.getElementById('prev-words').textContent = numberToWordsINR(totals.grandTotal);
+
+      const qrBox = document.getElementById('prev-qr-box');
+      if (document.getElementById('show-qr').checked && companySettings.upi) {
+        qrBox.classList.remove('hidden');
+        const upiUri = `upi://pay?pa=${encodeURIComponent(companySettings.upi)}&pn=${encodeURIComponent(companySettings.name)}&am=${totals.grandTotal}&cu=INR`;
+        document.getElementById('prev-upi-qr').src = `https://api.qrserver.com/v1/create-qr-code/?size=120x120&data=${encodeURIComponent(upiUri)}`;
+      } else {
+        qrBox.classList.add('hidden');
+      }
+    }
+
+    // ==================== FORWARD / SHARE MESSAGE HELPER ====================
+    function copyForwardMessage() {
+      const totals = calculateTotals();
+      const docType = document.getElementById('inv-type').value;
+      const docNo = document.getElementById('inv-number').value;
+      const custName = document.getElementById('cust-name').value || 'Sir/Madam';
+      const isQtn = docType === 'QUOTATION';
+
+      const msg = isQtn
+        ? `नमस्कार ${custName},\n\nआपल्या चौकशीनुसार *${companySettings.name}* कडून कोटेशन पाठवत आहोत:\n📋 *Quotation No:* ${docNo}\n📅 *Valid Until:* ${document.getElementById('qtn-valid-until').value}\n💰 *Total Amount (Incl. GST):* ₹${totals.grandTotal.toLocaleString('en-IN')}.00\n\nकृपया सोबत जोडलेले PDF कोटेशन तपासावे आणि आपल्या Purchase Order (PO) ची प्रतीक्षा राहील.\n\nधन्यवाद,\n*${companySettings.name}*`
+        : `नमस्कार ${custName},\n\n*${companySettings.name}* कडून आपले GST बिल पाठवत आहोत:\n🧾 *Invoice No:* ${docNo}\n💰 *Total Amount:* ₹${totals.grandTotal.toLocaleString('en-IN')}.00\n📲 *UPI ID:* ${companySettings.upi}\n\nधन्यवाद,\n*${companySettings.name}*`;
+
+      navigator.clipboard.writeText(msg).then(() => {
+        alert('✓ कंपनीला पाठवण्याचा मेसेज कॉपी झाला आहे! आता "PDF सेव्ह / प्रिंट" करून PDF आणि हा मेसेज WhatsApp किंवा Email वर फॉरवर्ड करा.');
+      });
+    }
+
+    // ==================== SAVE, EDIT ANYTIME & CONVERT QUOTATION TO INVOICE ====================
+    function buildCurrentDocumentObject(id) {
+      const totals = calculateTotals();
+      return {
+        id: id || 'DOC-' + Date.now(),
+        invNo: document.getElementById('inv-number').value,
+        invDate: document.getElementById('inv-date').value,
+        invType: document.getElementById('inv-type').value,
+        validUntil: document.getElementById('qtn-valid-until').value,
+        delivery: document.getElementById('qtn-delivery').value,
+        subject: document.getElementById('qtn-subject').value,
+        custName: document.getElementById('cust-name').value || 'Cash Customer (B2C)',
+        custGstin: document.getElementById('cust-gstin').value,
+        custState: document.getElementById('cust-state').value,
+        custAddr: document.getElementById('cust-address').value,
+        items: JSON.parse(JSON.stringify(currentItems)),
+        totals
+      };
+    }
+
+    function saveDocument() {
+      const docType = document.getElementById('inv-type').value;
+      const nowStr = new Date().toLocaleString('en-IN');
+
+      const cGstin = document.getElementById('cust-gstin').value.toUpperCase().trim();
+      const cName = document.getElementById('cust-name').value.trim();
+      const cState = document.getElementById('cust-state').value;
+      const cAddr = document.getElementById('cust-address').value.trim();
+      if (cGstin && cName) {
+        autoSavePartyIfNew(cGstin, cName, cState, cAddr);
+      }
+
+      if (docType === 'QUOTATION') {
+        if (editingDocId && editingDocKind === 'QUOTATION') {
+          const idx = savedQuotations.findIndex(q => q.id === editingDocId);
+          if (idx !== -1) {
+            const oldQ = savedQuotations[idx];
+            const updatedQ = buildCurrentDocumentObject(editingDocId);
+            updatedQ.revision = (oldQ.revision || 1) + 1;
+            savedQuotations[idx] = updatedQ;
+            alert('✓ कोटेशन यशस्वीरित्या अपडेट केले गेले!');
+          }
+          cancelEditMode();
+        } else {
+          const newQ = buildCurrentDocumentObject('QTN-' + Date.now());
+          newQ.revision = 1;
+          savedQuotations.unshift(newQ);
+          alert('✓ नवीन कोटेशन सेव्ह झाले!');
+        }
+        safeSetStorage('im_saved_quotations', JSON.stringify(savedQuotations));
+        renderSavedQuotationsTable();
+        pushToCloud(true);
+        return;
+      }
+
+      if (editingDocId && editingDocKind === 'INVOICE') {
+        const idx = savedInvoices.findIndex(i => i.id === editingDocId);
+        if (idx !== -1) {
+          const oldInv = savedInvoices[idx];
+          const updated = buildCurrentDocumentObject(editingDocId);
+          updated.revision = (oldInv.revision || 1) + 1;
+          updated.auditLogs = [
+            ...(oldInv.auditLogs || []),
+            {
+              time: nowStr,
+              user: 'Admin (FRIENDS ENTERPRISES)',
+              action: 'EDITED (Rev #' + updated.revision + ')',
+              detail: `रक्कम ₹${oldInv.totals.grandTotal} वरून ₹${updated.totals.grandTotal} केली`
+            }
+          ];
+          savedInvoices[idx] = updated;
+          alert('✓ बिल यशस्वीरित्या दुरुस्त केले गेले आणि MCA Audit Log मध्ये नोंद झाली!');
+        }
+        cancelEditMode();
+      } else {
+        const newInv = buildCurrentDocumentObject('INV-' + Date.now());
+        newInv.revision = 1;
+        newInv.auditLogs = [
+          {
+            time: nowStr,
+            user: 'Admin (FRIENDS ENTERPRISES)',
+            action: 'CREATED',
+            detail: `नवीन ${newInv.invType} तयार केले (एकूण: ₹${newInv.totals.grandTotal})`
+          }
+        ];
+        savedInvoices.unshift(newInv);
+        alert('✓ नवीन GST बिल सेव्ह झाले!');
+      }
+      safeSetStorage('im_saved_invoices', JSON.stringify(savedInvoices));
+      renderSavedInvoicesTable();
+      pushToCloud(true);
+    }
+
+    function editSavedQuotation(id) {
+      const qtn = savedQuotations.find(q => q.id === id);
+      if (!qtn) return;
+      editingDocId = id;
+      editingDocKind = 'QUOTATION';
+      loadDocIntoForm(qtn);
+      document.getElementById('edit-banner').classList.remove('hidden');
+      document.getElementById('editing-inv-no').textContent = qtn.invNo + ' (Quotation)';
+      document.getElementById('save-btn-text').textContent = 'कोटेशन अपडेट करा';
+      switchTab('create');
+    }
+
+    function convertQuotationToInvoice(id) {
+      const qtn = savedQuotations.find(q => q.id === id);
+      if (!qtn) return;
+      cancelEditMode();
+      loadDocIntoForm(qtn);
+      document.getElementById('inv-type').value = 'TAX INVOICE';
+      document.getElementById('inv-number').value = 'FE/26-27/0' + (101 + savedInvoices.length);
+      document.getElementById('inv-date').value = new Date().toISOString().split('T')[0];
+      onDocTypeChange();
+      switchTab('create');
+      alert(`✓ कोटेशन (${qtn.invNo}) चा सर्व डेटा पक्क्या Tax Invoice मध्ये लोड झाला आहे!`);
+    }
+
+    function editSavedInvoice(id) {
+      const inv = savedInvoices.find(i => i.id === id);
+      if (!inv) return;
+      editingDocId = id;
+      editingDocKind = 'INVOICE';
+      loadDocIntoForm(inv);
+      document.getElementById('edit-banner').classList.remove('hidden');
+      document.getElementById('editing-inv-no').textContent = inv.invNo;
+      document.getElementById('save-btn-text').textContent = 'दुरुस्ती सेव्ह करा (Update Bill)';
+      switchTab('create');
+    }
+
+    function loadDocIntoForm(doc) {
+      document.getElementById('inv-number').value = doc.invNo;
+      document.getElementById('inv-date').value = doc.invDate;
+      document.getElementById('inv-type').value = doc.invType;
+      document.getElementById('qtn-valid-until').value = doc.validUntil || '2026-12-22';
+      document.getElementById('qtn-delivery').value = doc.delivery || '7 to 10 Working Days';
+      document.getElementById('qtn-subject').value = doc.subject || '';
+      document.getElementById('cust-name').value = doc.custName;
+      document.getElementById('cust-gstin').value = doc.custGstin;
+      document.getElementById('cust-state').value = doc.custState;
+      document.getElementById('cust-address').value = doc.custAddr;
+      currentItems = JSON.parse(JSON.stringify(doc.items));
+
+      undoStack = [];
+      redoStack = [];
+      lastSnapshot = getSnapshot();
+      updateUndoRedoButtons();
+      onDocTypeChange();
+      renderItemRows();
+      updatePreview();
+    }
+
+    function cancelEditMode() {
+      editingDocId = null;
+      editingDocKind = null;
+      document.getElementById('edit-banner').classList.add('hidden');
+      const docType = document.getElementById('inv-type').value;
+      document.getElementById('save-btn-text').textContent = docType === 'QUOTATION' ? 'कोटेशन सेव्ह करा' : 'बिल सेव्ह करा';
+    }
+
+    function resetNewInvoice() {
+      cancelEditMode();
+      document.getElementById('inv-type').value = 'TAX INVOICE';
+      document.getElementById('inv-number').value = 'FE/26-27/0' + (101 + savedInvoices.length);
+      currentItems = [{ name: 'नवीन वस्तू', hsn: '8483', qty: 1, rate: 1000, gst: 18 }];
+      undoStack = [];
+      redoStack = [];
+      lastSnapshot = getSnapshot();
+      updateUndoRedoButtons();
+      onDocTypeChange();
+      renderItemRows();
+      updatePreview();
+    }
+
+    function renderSavedQuotationsTable() {
+      document.getElementById('qtn-count').textContent = savedQuotations.length;
+      const tbody = document.getElementById('saved-quotations-tbody');
+      tbody.innerHTML = '';
+      savedQuotations.forEach(q => {
+        tbody.innerHTML += `
+          <tr class="hover:bg-slate-50">
+            <td class="p-3 font-bold text-indigo-700">${q.invNo}</td>
+            <td class="p-3">
+              <div>${q.invDate}</div>
+              <div class="text-[10px] text-slate-500">Valid: ${q.validUntil || '-'}</div>
+            </td>
+            <td class="p-3">
+              <div class="font-bold text-slate-900">${q.custName}</div>
+              <div class="text-[10px] font-mono text-slate-500">${q.custGstin || 'Unregistered'}</div>
+            </td>
+            <td class="p-3 text-right font-extrabold tabular-nums">₹${q.totals.grandTotal.toLocaleString('en-IN')}.00</td>
+            <td class="p-3 text-center"><span class="px-2 py-0.5 rounded bg-indigo-100 text-indigo-800 font-bold text-[10px]">Rev #${q.revision || 1}</span></td>
+            <td class="p-3 text-center space-x-1.5">
+              <button type="button" onclick="editSavedQuotation('${q.id}')" class="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-[11px] font-bold">✏️ Edit / Forward</button>
+              <button type="button" onclick="convertQuotationToInvoice('${q.id}')" class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-bold">➡️ पक्के बिल बनवा</button>
+            </td>
+          </tr>
+        `;
+      });
+    }
+
+    function renderSavedInvoicesTable() {
+      document.getElementById('inv-count').textContent = savedInvoices.length;
+      const tbody = document.getElementById('saved-invoices-tbody');
+      tbody.innerHTML = '';
+      savedInvoices.forEach(inv => {
+        tbody.innerHTML += `
+          <tr class="hover:bg-slate-50">
+            <td class="p-3 font-bold text-blue-700">${inv.invNo}</td>
+            <td class="p-3">${inv.invDate}</td>
+            <td class="p-3">
+              <div class="font-bold text-slate-900">${inv.custName}</div>
+              <div class="text-[10px] font-mono text-slate-500">${inv.custGstin || 'B2C Unregistered'}</div>
+            </td>
+            <td class="p-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200">${inv.invType}</span></td>
+            <td class="p-3 text-right font-extrabold tabular-nums">₹${inv.totals.grandTotal.toLocaleString('en-IN')}.00</td>
+            <td class="p-3 text-center"><span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-bold text-[10px]">Rev #${inv.revision || 1}</span></td>
+            <td class="p-3 text-center space-x-1.5">
+              <button type="button" onclick="editSavedInvoice('${inv.id}')" class="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-[11px] font-bold">✏️ Edit Bill</button>
+              <button type="button" onclick="viewAuditLogs('${inv.id}')" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-900 text-white rounded-lg text-[11px] font-bold">🕒 Audit Log</button>
+            </td>
+          </tr>
+        `;
+      });
+    }
+
+    function viewAuditLogs(id) {
+      const inv = savedInvoices.find(i => i.id === id);
+      if (!inv) return;
+      document.getElementById('audit-panel').classList.remove('hidden');
+      document.getElementById('audit-inv-title').textContent = inv.invNo;
+      const list = document.getElementById('audit-logs-list');
+      list.innerHTML = (inv.auditLogs || []).map(l => `
+        <div class="p-2.5 rounded-lg bg-slate-800 border border-slate-700 flex flex-wrap justify-between gap-2">
+          <div>
+            <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300 mr-2">${l.action}</span>
+            <span class="font-semibold">${l.detail}</span>
+          </div>
+          <div class="text-slate-400 text-[11px]">${l.time} | ${l.user}</div>
+        </div>
+      `).join('');
+    }
+
+    // ==================== GSTR-1 CSV & TALLY PRIME XML EXPORTS ====================
+    function generateTallyXMLString() {
+      let vouchersXml = '';
+      savedInvoices.forEach(inv => {
+        const yyyymmdd = inv.invDate.replace(/-/g, '');
+        const escName = inv.custName.replace(/&/g, '&amp;');
+        let taxLedgers = '';
+        if (inv.totals.isIntraState) {
+          taxLedgers = `
+            <LEDGERENTRIES.LIST><LEDGERNAME>Output CGST</LEDGERNAME><ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE><AMOUNT>${inv.totals.totalCGST.toFixed(2)}</AMOUNT></LEDGERENTRIES.LIST>
+            <LEDGERENTRIES.LIST><LEDGERNAME>Output SGST</LEDGERNAME><ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE><AMOUNT>${inv.totals.totalSGST.toFixed(2)}</AMOUNT></LEDGERENTRIES.LIST>`;
+        } else {
+          taxLedgers = `
+            <LEDGERENTRIES.LIST><LEDGERNAME>Output IGST</LEDGERNAME><ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE><AMOUNT>${inv.totals.totalIGST.toFixed(2)}</AMOUNT></LEDGERENTRIES.LIST>`;
+        }
+        vouchersXml += `
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <VOUCHER VCHTYPE="Sales" ACTION="Create" OBJVIEW="Invoice Voucher View">
+            <DATE>${yyyymmdd}</DATE>
+            <GUID>im-${inv.id}</GUID>
+            <NARRATION>Generated via Invoice Manager (by FRIENDS ENTERPRISES)</NARRATION>
+            <VOUCHERTYPENAME>Sales</VOUCHERTYPENAME>
+            <VOUCHERNUMBER>${inv.invNo}</VOUCHERNUMBER>
+            <PARTYLEDGERNAME>${escName}</PARTYLEDGERNAME>
+            <PARTYGSTIN>${inv.custGstin}</PARTYGSTIN>
+            <ISINVOICE>Yes</ISINVOICE>
+            <LEDGERENTRIES.LIST>
+              <LEDGERNAME>${escName}</LEDGERNAME>
+              <ISDEEMEDPOSITIVE>Yes</ISDEEMEDPOSITIVE>
+              <ISPARTYLEDGER>Yes</ISPARTYLEDGER>
+              <AMOUNT>-${inv.totals.grandTotal.toFixed(2)}</AMOUNT>
+            </LEDGERENTRIES.LIST>
+            <LEDGERENTRIES.LIST>
+              <LEDGERNAME>GST Sales</LEDGERNAME>
+              <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>
+              <AMOUNT>${inv.totals.totalTaxable.toFixed(2)}</AMOUNT>
+            </LEDGERENTRIES.LIST>${taxLedgers}
+          </VOUCHER>
+        </TALLYMESSAGE>`;
+      });
+
+      return `<ENVELOPE>
+  <HEADER><TALLYREQUEST>Import Data</TALLYREQUEST></HEADER>
+  <BODY>
+    <IMPORTDATA>
+      <REQUESTDESC><REPORTNAME>Vouchers</REPORTNAME></REQUESTDESC>
+      <REQUESTDATA>${vouchersXml}
+      </REQUESTDATA>
+    </IMPORTDATA>
+  </BODY>
+</ENVELOPE>`;
+    }
+
+    function updateTallyPreview() {
+      document.getElementById('tally-xml-preview').textContent = generateTallyXMLString();
+    }
+
+    function downloadTallyXML() {
+      triggerDownload('Invoice_Manager_Tally_Export.xml', generateTallyXMLString(), 'application/xml');
+    }
+
+    function downloadGSTR1CSV() {
+      let csv = 'GSTIN of Recipient,Receiver Name,Invoice Number,Invoice Date,Invoice Value,Place Of Supply,Taxable Value,CGST,SGST,IGST\n';
+      savedInvoices.forEach(inv => {
+        csv += `"${inv.custGstin}","${inv.custName}","${inv.invNo}","${inv.invDate}",${inv.totals.grandTotal},"${inv.custState}",${inv.totals.totalTaxable.toFixed(2)},${inv.totals.totalCGST.toFixed(2)},${inv.totals.totalSGST.toFixed(2)},${inv.totals.totalIGST.toFixed(2)}\n`;
+      });
+      triggerDownload('GSTR1_Report_FRIENDS_ENTERPRISES.csv', csv, 'text/csv');
+    }
+
+    function triggerDownload(filename, content, mime) {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    // ==================== SETTINGS: LOGO, TRANSPARENT STAMP & SIGNATURE PAD ====================
+    function loadSettingsToForm() {
+      document.getElementById('set-company-name').value = companySettings.name;
+      document.getElementById('set-company-gstin').value = companySettings.gstin;
+      document.getElementById('set-msme').value = companySettings.msme;
+      document.getElementById('set-upi').value = companySettings.upi;
+      document.getElementById('set-address').value = companySettings.address;
+      document.getElementById('set-bank').value = companySettings.bank;
+      document.getElementById('set-ac').value = companySettings.ac;
+      refreshSettingsMediaPreviews();
+    }
+
+    function refreshSettingsMediaPreviews() {
+      const logoPrev = document.getElementById('set-logo-preview');
+      const logoEmpty = document.getElementById('set-logo-empty');
+      if (companySettings.logo) {
+        logoPrev.src = companySettings.logo;
+        logoPrev.classList.remove('hidden');
+        logoEmpty.classList.add('hidden');
+      } else {
+        logoPrev.src = '';
+        logoPrev.classList.add('hidden');
+        logoEmpty.classList.remove('hidden');
+      }
+
+      const stampPrev = document.getElementById('set-stamp-preview');
+      const stampEmpty = document.getElementById('set-stamp-empty');
+      if (companySettings.stamp) {
+        stampPrev.src = companySettings.stamp;
+        stampPrev.classList.remove('hidden');
+        stampEmpty.classList.add('hidden');
+      } else {
+        stampPrev.src = '';
+        stampPrev.classList.add('hidden');
+        stampEmpty.classList.remove('hidden');
+      }
+    }
+
+    function saveCompanySettings() {
+      companySettings.name = document.getElementById('set-company-name').value;
+      companySettings.gstin = document.getElementById('set-company-gstin').value.toUpperCase();
+      companySettings.msme = document.getElementById('set-msme').value;
+      companySettings.upi = document.getElementById('set-upi').value;
+      companySettings.address = document.getElementById('set-address').value;
+      companySettings.bank = document.getElementById('set-bank').value;
+      companySettings.ac = document.getElementById('set-ac').value;
+      safeSetStorage('im_company_settings', JSON.stringify(companySettings));
+      populateStatesDropdown();
+      updatePreview();
+      pushToCloud(true);
+      alert('✓ कंपनीचे नाव, लोगो, सही व शिक्का सेव्ह झाले आहेत!');
+      switchTab('create');
+    }
+
+    function handleImageUpload(e, key) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const img = new Image();
+      const reader = new FileReader();
+      reader.onload = () => {
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          const maxDim = 250;
+          const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+          canvas.width = img.width * scale;
+          canvas.height = img.height * scale;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          companySettings[key] = canvas.toDataURL('image/png');
+          safeSetStorage('im_company_settings', JSON.stringify(companySettings));
+          refreshSettingsMediaPreviews();
+          updatePreview();
+          pushToCloud(true);
+          alert('✓ तुमचा लोगो यशस्वीरित्या अपलोड आणि सेट झाला आहे!');
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+      e.target.value = '';
+    }
+
+    function handleStampUpload(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const img = new Image();
+      const reader = new FileReader();
+      reader.onload = () => {
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          const scale = Math.min(1, 280 / img.width);
+          canvas.width = img.width * scale;
+          canvas.height = img.height * scale;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          const d = imgData.data;
+          for (let i = 0; i < d.length; i += 4) {
+            if (d[i] > 185 && d[i + 1] > 185 && d[i + 2] > 185) {
+              d[i + 3] = 0;
+            }
+          }
+          ctx.putImageData(imgData, 0, 0);
+          companySettings.stamp = canvas.toDataURL('image/png');
+          safeSetStorage('im_company_settings', JSON.stringify(companySettings));
+          refreshSettingsMediaPreviews();
+          updatePreview();
+          pushToCloud(true);
+          alert('✓ शिक्क्याचा पांढरा बॅकग्राउंड पारदर्शक करून सेट केला आहे!');
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+      e.target.value = '';
+    }
+
+    function clearMedia(key) {
+      companySettings[key] = '';
+      if (key === 'logo') document.getElementById('input-logo-file').value = '';
+      if (key === 'stamp') document.getElementById('input-stamp-file').value = '';
+      safeSetStorage('im_company_settings', JSON.stringify(companySettings));
+      refreshSettingsMediaPreviews();
+      updatePreview();
+      pushToCloud(true);
+      alert(key === 'logo' ? '✓ लोगो काढून टाकला आहे!' : '✓ शिक्का काढून टाकला आहे!');
+    }
+
+    function setupSignaturePad() {
+      const canvas = document.getElementById('sign-canvas');
+      const ctx = canvas.getContext('2d');
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 2.2;
+      ctx.lineCap = 'round';
+      let drawing = false;
+
+      const getPos = (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+        return { x: (clientX - rect.left) * (canvas.width / rect.width), y: (clientY - rect.top) * (canvas.height / rect.height) };
+      };
+
+      const start = (e) => { drawing = true; const p = getPos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); };
+      const move = (e) => { if (!drawing) return; e.preventDefault(); const p = getPos(e); ctx.lineTo(p.x, p.y); ctx.stroke(); };
+      const end = () => { drawing = false; };
+
+      canvas.addEventListener('mousedown', start);
+      canvas.addEventListener('mousemove', move);
+      window.addEventListener('mouseup', end);
+      canvas.addEventListener('touchstart', start, { passive: false });
+      canvas.addEventListener('touchmove', move, { passive: false });
+      window.addEventListener('touchend', end);
+    }
+
+    function clearCanvas() {
+      const canvas = document.getElementById('sign-canvas');
+      canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
+      companySettings.sign = '';
+      safeSetStorage('im_company_settings', JSON.stringify(companySettings));
+      updatePreview();
+      pushToCloud(true);
+    }
+
+    function saveCanvasSignature() {
+      const canvas = document.getElementById('sign-canvas');
+      companySettings.sign = canvas.toDataURL('image/png');
+      safeSetStorage('im_company_settings', JSON.stringify(companySettings));
+      updatePreview();
+      pushToCloud(true);
+      alert('✓ तुमची डिजिटल सही पारदर्शक स्वरूपात सेव्ह झाली!');
+    }
+
+    function numberToWordsINR(num) {
+      if (num === 0) return 'Zero Rupees Only';
+      const a = ['', 'One ', 'Two ', 'Three ', 'Four ', 'Five ', 'Six ', 'Seven ', 'Eight ', 'Nine ', 'Ten ', 'Eleven ', 'Twelve ', 'Thirteen ', 'Fourteen ', 'Fifteen ', 'Sixteen ', 'Seventeen ', 'Eighteen ', 'Nineteen '];
+      const b = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+      const n = ('000000000' + num).substr(-9).match(/^(\d{2})(\d{2})(\d{2})(\d{1})(\d{2})$/);
+      if (!n) return '';
+      let str = '';
+      str += (n[1] != 0) ? (a[Number(n[1])] || b[n[1][0]] + ' ' + a[n[1][1]]) + 'Crore ' : '';
+      str += (n[2] != 0) ? (a[Number(n[2])] || b[n[2][0]] + ' ' + a[n[2][1]]) + 'Lakh ' : '';
+      str += (n[3] != 0) ? (a[Number(n[3])] || b[n[3][0]] + ' ' + a[n[3][1]]) + 'Thousand ' : '';
+      str += (n[4] != 0) ? (a[Number(n[4])] || b[n[4][0]] + ' ' + a[n[4][1]]) + 'Hundred ' : '';
+      str += (n[5] != 0) ? ((str != '') ? 'and ' : '') + (a[Number(n[5])] || b[n[5][0]] + ' ' + a[n[5][1]]) : '';
+      return str.trim() + ' Rupees Only';
+    }
+  </script>
+</body>
+</html>

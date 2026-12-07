@@ -2479,5 +2479,290 @@ alter table app_sync disable row level security;</pre>
       return str.trim() + ' Rupees Only';
     }
   </script>
+  <!-- ================= FRIENDS ENTERPRISES: SUPABASE AUTH LAYER ================= -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<style>
+  #fe-auth-overlay {
+    position: fixed;
+    inset: 0;
+    background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+    z-index: 999999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    font-family: system-ui, -apple-system, sans-serif;
+  }
+  .fe-auth-card {
+    background: #ffffff;
+    width: 100%;
+    max-width: 400px;
+    border-radius: 16px;
+    padding: 24px;
+    box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.3);
+  }
+  .fe-auth-header {
+    text-align: center;
+    margin-bottom: 20px;
+  }
+  .fe-auth-header h2 {
+    margin: 0;
+    color: #0f172a;
+    font-size: 22px;
+    font-weight: 700;
+  }
+  .fe-auth-header p {
+    margin: 4px 0 0;
+    color: #64748b;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+  }
+  .fe-tabs {
+    display: flex;
+    background: #f1f5f9;
+    border-radius: 10px;
+    padding: 4px;
+    margin-bottom: 18px;
+  }
+  .fe-tab {
+    flex: 1;
+    padding: 8px;
+    border: none;
+    background: transparent;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #475569;
+    cursor: pointer;
+  }
+  .fe-tab.active {
+    background: #ffffff;
+    color: #0f172a;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+  }
+  .fe-input-group {
+    margin-bottom: 14px;
+  }
+  .fe-input-group label {
+    display: block;
+    font-size: 12px;
+    font-weight: 600;
+    color: #334155;
+    margin-bottom: 5px;
+  }
+  .fe-input-group input {
+    width: 100%;
+    padding: 11px 12px;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 10px;
+    font-size: 14px;
+    box-sizing: border-box;
+    outline: none;
+  }
+  .fe-input-group input:focus {
+    border-color: #2563eb;
+  }
+  .fe-btn {
+    width: 100%;
+    padding: 12px;
+    border: none;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    margin-top: 4px;
+  }
+  .fe-btn-primary {
+    background: #2563eb;
+    color: #ffffff;
+  }
+  .fe-btn-secondary {
+    background: #f1f5f9;
+    color: #0f172a;
+    margin-top: 8px;
+  }
+  .fe-msg {
+    font-size: 12px;
+    margin-top: 12px;
+    padding: 10px;
+    border-radius: 8px;
+    display: none;
+    text-align: center;
+    font-weight: 500;
+  }
+  .fe-msg.error { display: block; background: #fee2e2; color: #b91c1c; }
+  .fe-msg.success { display: block; background: #dcfce7; color: #15803d; }
+  #fe-logout-fab {
+    position: fixed;
+    bottom: 16px;
+    right: 16px;
+    z-index: 99990;
+    background: #dc2626;
+    color: #fff;
+    border: none;
+    border-radius: 50px;
+    padding: 8px 14px;
+    font-size: 12px;
+    font-weight: 700;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.25);
+    cursor: pointer;
+    display: none;
+  }
+</style>
+
+<div id="fe-auth-overlay">
+  <div class="fe-auth-card">
+    <div class="fe-auth-header">
+      <h2>Invoice Manager</h2>
+      <p>DEVELOPED BY FRIENDS ENTERPRISES</p>
+    </div>
+
+    <div class="fe-tabs">
+      <button type="button" class="fe-tab active" id="tab-email" onclick="feSwitchTab('email')">ईमेल व पासवर्ड</button>
+      <button type="button" class="fe-tab" id="tab-phone" onclick="feSwitchTab('phone')">मोबाईल + OTP</button>
+    </div>
+
+    <!-- EMAIL / PASSWORD FORM -->
+    <div id="form-email">
+      <div class="fe-input-group">
+        <label>ईमेल आयडी (Email ID)</label>
+        <input type="email" id="fe-email" placeholder="example@gmail.com">
+      </div>
+      <div class="fe-input-group">
+        <label>पासवर्ड (Password - किमान ६ अक्षरे)</label>
+        <input type="password" id="fe-password" placeholder="••••••••">
+      </div>
+      <button type="button" class="fe-btn fe-btn-primary" onclick="feLoginEmail()">लॉगिन करा (Login)</button>
+      <button type="button" class="fe-btn fe-btn-secondary" onclick="feSignupEmail()">नवीन खाते तयार करा (Sign Up)</button>
+    </div>
+
+    <!-- MOBILE / OTP FORM -->
+    <div id="form-phone" style="display:none;">
+      <div class="fe-input-group">
+        <label>मोबाईल नंबर (+91 सह टाका)</label>
+        <input type="tel" id="fe-phone" value="+91" placeholder="+9198XXXXXXXX">
+      </div>
+      <div class="fe-input-group" id="otp-box" style="display:none;">
+        <label>६ अंकी OTP टाका</label>
+        <input type="number" id="fe-otp" placeholder="123456">
+      </div>
+      <button type="button" class="fe-btn fe-btn-primary" id="btn-send-otp" onclick="feSendOTP()">OTP पाठवा</button>
+      <button type="button" class="fe-btn fe-btn-primary" id="btn-verify-otp" style="display:none;" onclick="feVerifyOTP()">OTP तपासा व लॉगिन करा</button>
+    </div>
+
+    <div id="fe-auth-msg" class="fe-msg"></div>
+  </div>
+</div>
+
+<button type="button" id="fe-logout-fab" onclick="feLogout()">🚪 Logout</button>
+
+<script>
+  // 1. LOCKED SUPABASE CREDENTIALS
+  const FE_SUPABASE_URL = "https://ugytulfzfkkdzkojgou.supabase.co";
+  const FE_SUPABASE_KEY = "sb_publishable_2CXfUegitnV2CBj2G3";
+  const feSupabase = window.supabase.createClient(FE_SUPABASE_URL, FE_SUPABASE_KEY);
+
+  function feShowMsg(text, type) {
+    const el = document.getElementById("fe-auth-msg");
+    el.textContent = text;
+    el.className = "fe-msg " + type;
+  }
+
+  function feSwitchTab(mode) {
+    document.getElementById("fe-auth-msg").className = "fe-msg";
+    document.getElementById("tab-email").classList.toggle("active", mode === "email");
+    document.getElementById("tab-phone").classList.toggle("active", mode === "phone");
+    document.getElementById("form-email").style.display = mode === "email" ? "block" : "none";
+    document.getElementById("form-phone").style.display = mode === "phone" ? "block" : "none";
+  }
+
+  // Unlock App & Auto-bind User Workspace
+  function feUnlockApp(user) {
+    if (!user) return;
+    document.getElementById("fe-auth-overlay").style.display = "none";
+    document.getElementById("fe-logout-fab").style.display = "block";
+
+    // Auto-fill locked credentials & unique user Workspace ID in app settings
+    const userWorkspace = "fe_user_" + user.id.slice(0, 12);
+    try {
+      localStorage.setItem("supabaseUrl", FE_SUPABASE_URL);
+      localStorage.setItem("supabaseKey", FE_SUPABASE_KEY);
+      localStorage.setItem("workspaceId", userWorkspace);
+    } catch (e) {}
+  }
+
+  // Check active session on page load
+  (async function checkSession() {
+    const { data: { session } } = await feSupabase.auth.getSession();
+    if (session && session.user) {
+      feUnlockApp(session.user);
+    }
+  })();
+
+  // Email Login
+  async function feLoginEmail() {
+    const email = document.getElementById("fe-email").value.trim();
+    const password = document.getElementById("fe-password").value;
+    if (!email || !password) return feShowMsg("कृपया ईमेल आणि पासवर्ड दोन्ही टाका.", "error");
+
+    feShowMsg("लॉगिन तपासत आहे...", "success");
+    const { data, error } = await feSupabase.auth.signInWithPassword({ email, password });
+    if (error) return feShowMsg("त्रुटी: " + error.message, "error");
+    feUnlockApp(data.user);
+  }
+
+  // Email Sign Up
+  async function feSignupEmail() {
+    const email = document.getElementById("fe-email").value.trim();
+    const password = document.getElementById("fe-password").value;
+    if (!email || password.length < 6) {
+      return feShowMsg("कृपया वैध ईमेल आणि किमान ६ अक्षरांचा पासवर्ड टाका.", "error");
+    }
+    feShowMsg("नवीन खाते तयार होत आहे...", "success");
+    const { data, error } = await feSupabase.auth.signUp({ email, password });
+    if (error) return feShowMsg("त्रुटी: " + error.message, "error");
+    if (data.session) {
+      feUnlockApp(data.user);
+    } else {
+      feShowMsg("खाते तयार झाले! कृपया ईमेल तपासा किंवा थेट Login वर क्लिक करा.", "success");
+    }
+  }
+
+  // Send Mobile OTP
+  async function feSendOTP() {
+    const phone = document.getElementById("fe-phone").value.trim();
+    if (phone.length < 12) return feShowMsg("कृपया +91 सह १० अंकी मोबाईल नंबर टाका.", "error");
+
+    feShowMsg("OTP पाठवत आहे...", "success");
+    const { error } = await feSupabase.auth.signInWithOtp({ phone });
+    if (error) return feShowMsg("SMS त्रुटी: " + error.message, "error");
+
+    document.getElementById("otp-box").style.display = "block";
+    document.getElementById("btn-send-otp").style.display = "none";
+    document.getElementById("btn-verify-otp").style.display = "block";
+    feShowMsg("तुमच्या मोबाईलवर OTP पाठवला आहे.", "success");
+  }
+
+  // Verify Mobile OTP
+  async function feVerifyOTP() {
+    const phone = document.getElementById("fe-phone").value.trim();
+    const token = document.getElementById("fe-otp").value.trim();
+    if (!token) return feShowMsg("कृपया ६ अंकी OTP टाका.", "error");
+
+    const { data, error } = await feSupabase.auth.verifyOtp({ phone, token, type: "sms" });
+    if (error) return feShowMsg("चुकीचा OTP: " + error.message, "error");
+    feUnlockApp(data.user);
+  }
+
+  // Logout
+  async function feLogout() {
+    await feSupabase.auth.signOut();
+    location.reload();
+  }
+</script>
+<!-- ================= END SUPABASE AUTH LAYER ================= -->
+
 </body>
 </html>
